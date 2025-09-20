@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/config"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
+	"github.com/Olzzhas/baimir-go/pkg/database"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
 )
 
@@ -28,6 +29,20 @@ func main() {
 
 	appLogger.Info("Starting Baimir server...")
 	appLogger.Infof("Server will run on %s:%s", cfg.Server.Host, cfg.Server.Port)
+
+	// Initialize PostgreSQL connection
+	pgDB, err := database.NewPostgresConnection(&cfg.Database, appLogger)
+	if err != nil {
+		log.Fatalf("Failed to connect to PostgreSQL: %v", err)
+	}
+	defer pgDB.Close()
+
+	// Initialize MongoDB connection
+	mongoDB, err := database.NewMongoConnection(&cfg.MongoDB, appLogger)
+	if err != nil {
+		log.Fatalf("Failed to connect to MongoDB: %v", err)
+	}
+	defer mongoDB.Close(context.Background())
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -46,11 +61,49 @@ func main() {
 
 	// Health check endpoint
 	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+		defer cancel()
+
+		health := gin.H{
 			"status":    "ok",
 			"timestamp": time.Now().UTC(),
 			"service":   "baimir-api",
-		})
+			"database":  gin.H{},
+		}
+
+		// Check PostgreSQL
+		if err := pgDB.HealthCheck(ctx); err != nil {
+			health["status"] = "degraded"
+			health["database"].(gin.H)["postgres"] = gin.H{
+				"status": "error",
+				"error":  err.Error(),
+			}
+		} else {
+			health["database"].(gin.H)["postgres"] = gin.H{
+				"status": "ok",
+				"stats":  pgDB.GetStats(),
+			}
+		}
+
+		// Check MongoDB
+		if err := mongoDB.HealthCheck(ctx); err != nil {
+			health["status"] = "degraded"
+			health["database"].(gin.H)["mongodb"] = gin.H{
+				"status": "error",
+				"error":  err.Error(),
+			}
+		} else {
+			health["database"].(gin.H)["mongodb"] = gin.H{
+				"status": "ok",
+			}
+		}
+
+		statusCode := http.StatusOK
+		if health["status"] == "degraded" {
+			statusCode = http.StatusServiceUnavailable
+		}
+
+		c.JSON(statusCode, health)
 	})
 
 	// API routes group

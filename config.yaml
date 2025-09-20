@@ -10,7 +10,7 @@ server:
   idle_timeout: 60s
 
 database:
-  host: "localhost"
+  host: "127.0.0.1"
   port: 5432
   user: "postgres"
   password: "postgres"
@@ -21,12 +21,12 @@ database:
   conn_max_lifetime: 300s
 
 mongodb:
-  uri: "mongodb://localhost:27017"
+  uri: "mongodb://admin:admin123@127.0.0.1:27017"
   database: "baimir_logs"
   timeout: 10s
 
 minio:
-  endpoint: "localhost:9000"
+  endpoint: "127.0.0.1:9000"
   access_key: "minioadmin"
   secret_key: "minioadmin"
   use_ssl: false

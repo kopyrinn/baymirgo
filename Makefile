@@ -30,6 +30,52 @@ docker-up:
 docker-down:
 	docker-compose down
 
+# Database commands
+.PHONY: db-up db-down db-reset db-migrate-up db-migrate-down db-migrate-create
+db-up:
+	docker-compose up -d postgres mongodb
+
+db-down:
+	docker-compose down
+
+db-reset: db-down db-up
+
+# Migration commands
+db-migrate-up:
+	@echo "Running database migrations..."
+	@for file in migrations/*.up.sql; do \
+		echo "Applying $$file..."; \
+		cat "$$file" | docker-compose exec -T postgres psql -U postgres -d baimir; \
+	done
+	@echo "All migrations applied successfully!"
+
+db-migrate-down:
+	@echo "Rolling back database migrations..."
+	@for file in $$(ls migrations/*.down.sql | sort -r); do \
+		echo "Rolling back $$file..."; \
+		cat "$$file" | docker-compose exec -T postgres psql -U postgres -d baimir; \
+	done
+	@echo "All migrations rolled back!"
+
+db-migrate-create:
+	@read -p "Enter migration name: " name; \
+	migrate create -ext sql -dir migrations -seq $$name
+
+# Database utilities
+.PHONY: db-psql db-mongo db-status
+db-psql:
+	docker-compose exec postgres psql -U postgres -d baimir
+
+db-mongo:
+	docker-compose exec mongodb mongosh --username admin --password admin123
+
+db-status:
+	@echo "=== Database Status ==="
+	@echo "PostgreSQL:"
+	@docker-compose exec postgres pg_isready -U postgres || echo "PostgreSQL not ready"
+	@echo "MongoDB:"
+	@docker-compose exec mongodb mongosh --username admin --password admin123 --eval "db.adminCommand('ping')" --quiet || echo "MongoDB not ready"
+
 # Install dependencies
 deps:
 	go mod tidy
