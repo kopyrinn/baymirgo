@@ -12,7 +12,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/config"
+	"github.com/Olzzhas/baimir-go/internal/handlers"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
+	"github.com/Olzzhas/baimir-go/internal/repositories/postgres"
+	"github.com/Olzzhas/baimir-go/internal/usecases"
+	"github.com/Olzzhas/baimir-go/pkg/auth"
 	"github.com/Olzzhas/baimir-go/pkg/database"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
 )
@@ -43,6 +47,23 @@ func main() {
 		log.Fatalf("Failed to connect to MongoDB: %v", err)
 	}
 	defer mongoDB.Close(context.Background())
+
+	// Initialize JWT manager
+	jwtManager := auth.NewJWTManager(
+		cfg.JWT.SecretKey,
+		cfg.JWT.AccessTokenDuration,
+		cfg.JWT.RefreshTokenDuration,
+	)
+
+	// Initialize repositories
+	userRepository := postgres.NewUserRepository(pgDB.DB, appLogger)
+
+	// Initialize use cases
+	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
+
+	// Initialize handlers
+	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
+	userHandler := handlers.NewUserHandler(userUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -109,8 +130,34 @@ func main() {
 	// API routes group
 	v1 := router.Group("/api/v1")
 	{
-		// TODO: Add auth routes
-		// TODO: Add user routes
+		// Authentication routes (public)
+		auth := v1.Group("/auth")
+		{
+			auth.POST("/register", authHandler.Register)
+			auth.POST("/login", authHandler.Login)
+			auth.POST("/refresh", authHandler.RefreshToken)
+			auth.POST("/logout", authHandler.Logout)
+		}
+
+		// Protected routes
+		protected := v1.Group("")
+		protected.Use(middleware.AuthMiddleware(jwtManager, appLogger))
+		{
+			// User profile routes
+			protected.GET("/profile", authHandler.GetProfile)
+
+			// User management routes
+			users := protected.Group("/users")
+			{
+				users.POST("", middleware.RequireRole("admin"), userHandler.CreateUser)
+				users.GET("", middleware.RequireRole("admin"), userHandler.ListUsers)
+				users.GET("/:id", userHandler.GetUser)
+				users.PUT("/:id", userHandler.UpdateUser)
+				users.DELETE("/:id", middleware.RequireRole("admin"), userHandler.DeleteUser)
+				users.POST("/:id/change-password", userHandler.ChangePassword)
+			}
+		}
+
 		// TODO: Add machine routes
 		// TODO: Add request routes
 		// TODO: Add offer routes

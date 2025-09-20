@@ -41,3 +41,13 @@ func SanitizeString(s string) string {
 func IsEmptyOrWhitespace(s string) bool {
 	return strings.TrimSpace(s) == ""
 }
+
+// GetValidationErrors extracts validation errors from gin binding error
+func GetValidationErrors(err error) map[string]string {
+	errors := make(map[string]string)
+
+	// Simple error handling for now - in production you might want to use validator package
+	errors["general"] = err.Error()
+
+	return errors
+}

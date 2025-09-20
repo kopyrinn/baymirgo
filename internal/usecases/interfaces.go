@@ -14,8 +14,8 @@ type AuthUseCase interface {
 	ValidateToken(ctx context.Context, token string) (*entities.User, error)
 }
 
-// UserUseCase defines the interface for user operations
-type UserUseCase interface {
+// UserUseCaseInterface defines the interface for user operations
+type UserUseCaseInterface interface {
 	GetByID(ctx context.Context, id int64) (*entities.User, error)
 	GetByEmail(ctx context.Context, email string) (*entities.User, error)
 	Update(ctx context.Context, user *entities.User) error
