@@ -58,15 +58,23 @@ func main() {
 	// Initialize repositories
 	userRepository := postgres.NewUserRepository(pgDB.DB, appLogger)
 	machineRepository := postgres.NewMachineRepository(pgDB.DB, appLogger)
+	requestRepository := postgres.NewRequestRepository(pgDB.DB, appLogger)
+
+	// Initialize repositories
+	offerRepository := postgres.NewOfferRepository(pgDB.DB, appLogger)
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
 	machineUseCase := usecases.NewMachineUseCase(machineRepository, appLogger)
+	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, appLogger)
+	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, appLogger)
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
 	userHandler := handlers.NewUserHandler(userUseCase, appLogger)
 	machineHandler := handlers.NewMachineHandler(machineUseCase, appLogger)
+	requestHandler := handlers.NewRequestHandler(requestUseCase, appLogger)
+	offerHandler := handlers.NewOfferHandler(offerUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -172,11 +180,36 @@ func main() {
 				machines.POST("/:id/archive", machineHandler.ArchiveMachine)
 				machines.POST("/:id/restore", machineHandler.RestoreMachine)
 			}
+
+			// Request management routes
+			requests := protected.Group("/requests")
+			{
+				requests.POST("", requestHandler.CreateRequest)
+				requests.GET("", requestHandler.ListRequests)
+				requests.GET("/status/:status", requestHandler.GetRequestsByStatus)
+				requests.GET("/:id", requestHandler.GetRequest)
+				requests.PUT("/:id", requestHandler.UpdateRequest)
+				requests.PUT("/:id/status", requestHandler.UpdateRequestStatus)
+				requests.DELETE("/:id", requestHandler.DeleteRequest)
+				// Request-specific offer routes
+				requests.GET("/:id/offers", offerHandler.GetOffersByRequest)
+			}
+
+			// Offer management routes
+			offers := protected.Group("/offers")
+			{
+				offers.POST("", offerHandler.CreateOffer)
+				offers.GET("", offerHandler.ListOffers)
+				offers.GET("/stats", offerHandler.GetOfferStats)
+				offers.GET("/:id", offerHandler.GetOffer)
+				offers.PUT("/:id", offerHandler.UpdateOffer)
+				offers.DELETE("/:id", offerHandler.DeleteOffer)
+				offers.POST("/:id/accept", offerHandler.AcceptOffer)
+				offers.POST("/:id/reject", offerHandler.RejectOffer)
+				offers.POST("/:id/withdraw", offerHandler.WithdrawOffer)
+			}
 		}
 
-		// TODO: Add machine routes
-		// TODO: Add request routes
-		// TODO: Add offer routes
 		// TODO: Add message routes
 		// TODO: Add repair history routes
 		// TODO: Add file routes

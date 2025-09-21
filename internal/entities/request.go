@@ -1,6 +1,9 @@
 package entities
 
 import (
+	"context"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -8,77 +11,223 @@ import (
 type RequestStatus string
 
 const (
-	StatusOpen          RequestStatus = "open"
-	StatusInNegotiation RequestStatus = "in_negotiation"
-	StatusInProgress    RequestStatus = "in_progress"
-	StatusCompleted     RequestStatus = "completed"
-	StatusFailed        RequestStatus = "failed"
+	RequestStatusPending    RequestStatus = "pending"     // Новая заявка, ожидает предложений
+	RequestStatusActive     RequestStatus = "active"      // Принято предложение, работа в процессе
+	RequestStatusCompleted  RequestStatus = "completed"   // Ремонт завершен
+	RequestStatusCancelled  RequestStatus = "cancelled"   // Заявка отменена
+	RequestStatusRejected   RequestStatus = "rejected"    // Заявка отклонена (нет подходящих предложений)
 )
+
+// ValidRequestStatuses returns all valid request statuses
+func ValidRequestStatuses() []RequestStatus {
+	return []RequestStatus{
+		RequestStatusPending,
+		RequestStatusActive,
+		RequestStatusCompleted,
+		RequestStatusCancelled,
+		RequestStatusRejected,
+	}
+}
+
+// IsValidStatus checks if the status is valid
+func (s RequestStatus) IsValid() bool {
+	for _, status := range ValidRequestStatuses() {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
+// String returns string representation of status
+func (s RequestStatus) String() string {
+	return string(s)
+}
+
+// RequestPriority represents the priority level of a request
+type RequestPriority string
+
+const (
+	RequestPriorityLow      RequestPriority = "low"
+	RequestPriorityMedium   RequestPriority = "medium"
+	RequestPriorityHigh     RequestPriority = "high"
+	RequestPriorityCritical RequestPriority = "critical"
+)
+
+// ValidRequestPriorities returns all valid request priorities
+func ValidRequestPriorities() []RequestPriority {
+	return []RequestPriority{
+		RequestPriorityLow,
+		RequestPriorityMedium,
+		RequestPriorityHigh,
+		RequestPriorityCritical,
+	}
+}
+
+// IsValid checks if the priority is valid
+func (p RequestPriority) IsValid() bool {
+	for _, priority := range ValidRequestPriorities() {
+		if p == priority {
+			return true
+		}
+	}
+	return false
+}
+
+// String returns string representation of priority
+func (p RequestPriority) String() string {
+	return string(p)
+}
 
 // Request represents a repair request in the system
 type Request struct {
-	ID          int64         `json:"id" db:"id"`
-	MachineID   int64         `json:"machine_id" db:"machine_id"`
-	CustomerID  int64         `json:"customer_id" db:"customer_id"`
-	Title       string        `json:"title" db:"title"`
-	Description string        `json:"description" db:"description"`
-	Status      RequestStatus `json:"status" db:"status"`
-	Attachments []string      `json:"attachments" db:"attachments"` // JSON array of file URLs
-	CreatedAt   time.Time     `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at" db:"updated_at"`
+	ID          int64           `json:"id" db:"id"`
+	CustomerID  int64           `json:"customer_id" db:"customer_id"`
+	MachineID   int64           `json:"machine_id" db:"machine_id"`
+	Title       string          `json:"title" db:"title"`
+	Description string          `json:"description" db:"description"`
+	Status      RequestStatus   `json:"status" db:"status"`
+	Priority    RequestPriority `json:"priority" db:"priority"`
+	Location    string          `json:"location" db:"location"`
+	Attachments []string        `json:"attachments" db:"attachments"`
+	Budget      *float64        `json:"budget,omitempty" db:"budget"`
+	Deadline    *time.Time      `json:"deadline,omitempty" db:"deadline"`
+	CreatedAt   time.Time       `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at" db:"updated_at"`
 
-	// Related entities (loaded separately)
-	Machine  *Machine `json:"machine,omitempty"`
-	Customer *User    `json:"customer,omitempty"`
+	// Related entities (populated by joins)
+	Customer *User    `json:"customer,omitempty" db:"-"`
+	Machine  *Machine `json:"machine,omitempty" db:"-"`
 }
 
-// IsOpen checks if request is open for offers
-func (r *Request) IsOpen() bool {
-	return r.Status == StatusOpen
+// Validate validates the request data
+func (r *Request) Validate() error {
+	if r.CustomerID <= 0 {
+		return fmt.Errorf("customer ID is required")
+	}
+
+	if r.MachineID <= 0 {
+		return fmt.Errorf("machine ID is required")
+	}
+
+	if strings.TrimSpace(r.Title) == "" {
+		return fmt.Errorf("title is required")
+	}
+
+	if len(r.Title) > 200 {
+		return fmt.Errorf("title must be at most 200 characters")
+	}
+
+	if strings.TrimSpace(r.Description) == "" {
+		return fmt.Errorf("description is required")
+	}
+
+	if len(r.Description) > 2000 {
+		return fmt.Errorf("description must be at most 2000 characters")
+	}
+
+	if !r.Status.IsValid() {
+		return fmt.Errorf("invalid status: %s", r.Status)
+	}
+
+	if !r.Priority.IsValid() {
+		return fmt.Errorf("invalid priority: %s", r.Priority)
+	}
+
+	if strings.TrimSpace(r.Location) == "" {
+		return fmt.Errorf("location is required")
+	}
+
+	if len(r.Location) > 500 {
+		return fmt.Errorf("location must be at most 500 characters")
+	}
+
+	if r.Budget != nil && *r.Budget < 0 {
+		return fmt.Errorf("budget cannot be negative")
+	}
+
+	if r.Deadline != nil && r.Deadline.Before(time.Now()) {
+		return fmt.Errorf("deadline cannot be in the past")
+	}
+
+	return nil
 }
 
-// IsInNegotiation checks if request is in negotiation phase
-func (r *Request) IsInNegotiation() bool {
-	return r.Status == StatusInNegotiation
-}
-
-// IsInProgress checks if request is being worked on
-func (r *Request) IsInProgress() bool {
-	return r.Status == StatusInProgress
-}
-
-// IsCompleted checks if request is completed
-func (r *Request) IsCompleted() bool {
-	return r.Status == StatusCompleted
-}
-
-// IsFailed checks if request failed
-func (r *Request) IsFailed() bool {
-	return r.Status == StatusFailed
-}
-
-// CanTransitionTo checks if status transition is valid
+// CanTransitionTo checks if the request can transition to the given status
 func (r *Request) CanTransitionTo(newStatus RequestStatus) bool {
 	switch r.Status {
-	case StatusOpen:
-		return newStatus == StatusInNegotiation
-	case StatusInNegotiation:
-		return newStatus == StatusInProgress || newStatus == StatusOpen
-	case StatusInProgress:
-		return newStatus == StatusCompleted || newStatus == StatusFailed
-	case StatusCompleted, StatusFailed:
-		return false // Terminal states
+	case RequestStatusPending:
+		return newStatus == RequestStatusActive ||
+			   newStatus == RequestStatusCancelled ||
+			   newStatus == RequestStatusRejected
+	case RequestStatusActive:
+		return newStatus == RequestStatusCompleted ||
+			   newStatus == RequestStatusCancelled
+	case RequestStatusCompleted:
+		return false // Completed requests cannot be changed
+	case RequestStatusCancelled:
+		return false // Cancelled requests cannot be changed
+	case RequestStatusRejected:
+		return newStatus == RequestStatusPending // Can be reopened
 	default:
 		return false
 	}
 }
 
-// UpdateStatus updates the request status if transition is valid
-func (r *Request) UpdateStatus(newStatus RequestStatus) bool {
-	if r.CanTransitionTo(newStatus) {
-		r.Status = newStatus
-		r.UpdatedAt = time.Now()
-		return true
-	}
-	return false
+// IsEditable checks if the request can be edited
+func (r *Request) IsEditable() bool {
+	return r.Status == RequestStatusPending
+}
+
+// IsCancellable checks if the request can be cancelled
+func (r *Request) IsCancellable() bool {
+	return r.Status == RequestStatusPending || r.Status == RequestStatusActive
+}
+
+// IsActive checks if the request is in active state
+func (r *Request) IsActive() bool {
+	return r.Status == RequestStatusActive
+}
+
+// IsCompleted checks if the request is completed
+func (r *Request) IsCompleted() bool {
+	return r.Status == RequestStatusCompleted
+}
+
+// RequestFilter represents filters for listing requests
+type RequestFilter struct {
+	CustomerID *int64          `json:"customer_id,omitempty"`
+	MachineID  *int64          `json:"machine_id,omitempty"`
+	Status     *RequestStatus  `json:"status,omitempty"`
+	Priority   *RequestPriority `json:"priority,omitempty"`
+	Search     string          `json:"search,omitempty"`
+	DateFrom   *time.Time      `json:"date_from,omitempty"`
+	DateTo     *time.Time      `json:"date_to,omitempty"`
+	Limit      int64           `json:"limit,omitempty"`
+	Offset     int64           `json:"offset,omitempty"`
+}
+
+// RequestRepository defines the interface for request data operations
+type RequestRepository interface {
+	// Basic CRUD operations
+	Create(ctx context.Context, request *Request) (*Request, error)
+	GetByID(ctx context.Context, id int64) (*Request, error)
+	Update(ctx context.Context, request *Request) (*Request, error)
+	Delete(ctx context.Context, id int64) error
+
+	// List and search operations
+	List(ctx context.Context, filter RequestFilter) ([]*Request, error)
+	Count(ctx context.Context, filter RequestFilter) (int64, error)
+	Search(ctx context.Context, query string, limit, offset int64) ([]*Request, error)
+
+	// Status operations
+	UpdateStatus(ctx context.Context, id int64, status RequestStatus) error
+	GetByStatus(ctx context.Context, status RequestStatus, limit, offset int64) ([]*Request, error)
+
+	// Customer and machine specific operations
+	GetByCustomerID(ctx context.Context, customerID int64, limit, offset int64) ([]*Request, error)
+	GetByMachineID(ctx context.Context, machineID int64, limit, offset int64) ([]*Request, error)
+
+	// Statistics
+	GetStatusCounts(ctx context.Context, customerID *int64) (map[RequestStatus]int64, error)
 }

@@ -1,0 +1,515 @@
+package handlers
+
+import (
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/Olzzhas/baimir-go/internal/entities"
+	"github.com/Olzzhas/baimir-go/internal/middleware"
+	"github.com/Olzzhas/baimir-go/internal/usecases"
+	"github.com/Olzzhas/baimir-go/pkg/logger"
+)
+
+// RequestHandler handles request-related HTTP requests
+type RequestHandler struct {
+	requestUseCase *usecases.RequestUseCaseImpl
+	logger         *logger.Logger
+}
+
+// NewRequestHandler creates a new request handler
+func NewRequestHandler(requestUseCase *usecases.RequestUseCaseImpl, logger *logger.Logger) *RequestHandler {
+	return &RequestHandler{
+		requestUseCase: requestUseCase,
+		logger:         logger,
+	}
+}
+
+// RequestResponse represents request response
+type RequestResponse struct {
+	ID          int64                      `json:"id"`
+	CustomerID  int64                      `json:"customer_id"`
+	MachineID   int64                      `json:"machine_id"`
+	Title       string                     `json:"title"`
+	Description string                     `json:"description"`
+	Status      entities.RequestStatus     `json:"status"`
+	Priority    entities.RequestPriority   `json:"priority"`
+	Location    string                     `json:"location"`
+	Attachments []string                   `json:"attachments"`
+	Budget      *float64                   `json:"budget,omitempty"`
+	Deadline    *time.Time                 `json:"deadline,omitempty"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
+	Customer    *UserResponse              `json:"customer,omitempty"`
+	Machine     *MachineResponse           `json:"machine,omitempty"`
+}
+
+// RequestListResponse represents paginated request list response
+type RequestListResponse struct {
+	Requests   []*RequestResponse `json:"requests"`
+	Total      int64              `json:"total"`
+	Page       int                `json:"page"`
+	PageSize   int                `json:"page_size"`
+	TotalPages int                `json:"total_pages"`
+}
+
+// UpdateStatusRequest represents request to update status
+type UpdateStatusRequest struct {
+	Status entities.RequestStatus `json:"status" validate:"required"`
+}
+
+// CreateRequest handles POST /requests
+func (h *RequestHandler) CreateRequest(c *gin.Context) {
+	var req usecases.CreateRequestRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.logger.Warnf("Invalid create request request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request data: " + err.Error(),
+		})
+		return
+	}
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Only customers can create requests (or admins for testing)
+	if userRole != "customer" && userRole != "admin" {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "Only customers can create repair requests",
+		})
+		return
+	}
+
+	// Set customer ID from authenticated user (unless admin)
+	if userRole == "customer" {
+		req.CustomerID = userID
+	}
+
+	// Create request
+	request, err := h.requestUseCase.CreateRequest(c.Request.Context(), &req)
+	if err != nil {
+		h.logger.Errorf("Failed to create request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	// Return created request
+	c.JSON(http.StatusCreated, gin.H{
+		"request": &RequestResponse{
+			ID:          request.ID,
+			CustomerID:  request.CustomerID,
+			MachineID:   request.MachineID,
+			Title:       request.Title,
+			Description: request.Description,
+			Status:      request.Status,
+			Priority:    request.Priority,
+			Location:    request.Location,
+			Attachments: request.Attachments,
+			Budget:      request.Budget,
+			Deadline:    request.Deadline,
+			CreatedAt:   request.CreatedAt,
+			UpdatedAt:   request.UpdatedAt,
+		},
+		"message": "Request created successfully",
+	})
+}
+
+// GetRequest handles GET /requests/:id
+func (h *RequestHandler) GetRequest(c *gin.Context) {
+	idStr := c.Param("id")
+	requestID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request ID",
+		})
+		return
+	}
+
+	// Get request
+	request, err := h.requestUseCase.GetRequestByID(c.Request.Context(), requestID)
+	if err != nil {
+		h.logger.Errorf("Failed to get request %d: %v", requestID, err)
+		c.JSON(http.StatusNotFound, Response{
+			Success: false,
+			Error:   "Request not found",
+		})
+		return
+	}
+
+	// Check permissions
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	if userRole == "customer" && request.CustomerID != userID {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "You can only view your own requests",
+		})
+		return
+	}
+
+	// Return request
+	c.JSON(http.StatusOK, gin.H{
+		"request": &RequestResponse{
+			ID:          request.ID,
+			CustomerID:  request.CustomerID,
+			MachineID:   request.MachineID,
+			Title:       request.Title,
+			Description: request.Description,
+			Status:      request.Status,
+			Priority:    request.Priority,
+			Location:    request.Location,
+			Attachments: request.Attachments,
+			Budget:      request.Budget,
+			Deadline:    request.Deadline,
+			CreatedAt:   request.CreatedAt,
+			UpdatedAt:   request.UpdatedAt,
+		},
+	})
+}
+
+// UpdateRequest handles PUT /requests/:id
+func (h *RequestHandler) UpdateRequest(c *gin.Context) {
+	idStr := c.Param("id")
+	requestID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request ID",
+		})
+		return
+	}
+
+	var req usecases.UpdateRequestRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.logger.Warnf("Invalid update request request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request data: " + err.Error(),
+		})
+		return
+	}
+
+	// Get current request for permission check
+	currentRequest, err := h.requestUseCase.GetRequestByID(c.Request.Context(), requestID)
+	if err != nil {
+		h.logger.Errorf("Failed to get request %d: %v", requestID, err)
+		c.JSON(http.StatusNotFound, Response{
+			Success: false,
+			Error:   "Request not found",
+		})
+		return
+	}
+
+	// Check permissions
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	if userRole == "customer" && currentRequest.CustomerID != userID {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "You can only update your own requests",
+		})
+		return
+	}
+
+	// Update request
+	request, err := h.requestUseCase.UpdateRequest(c.Request.Context(), requestID, &req)
+	if err != nil {
+		h.logger.Errorf("Failed to update request %d: %v", requestID, err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	// Return updated request
+	c.JSON(http.StatusOK, gin.H{
+		"request": &RequestResponse{
+			ID:          request.ID,
+			CustomerID:  request.CustomerID,
+			MachineID:   request.MachineID,
+			Title:       request.Title,
+			Description: request.Description,
+			Status:      request.Status,
+			Priority:    request.Priority,
+			Location:    request.Location,
+			Attachments: request.Attachments,
+			Budget:      request.Budget,
+			Deadline:    request.Deadline,
+			CreatedAt:   request.CreatedAt,
+			UpdatedAt:   request.UpdatedAt,
+		},
+		"message": "Request updated successfully",
+	})
+}
+
+// UpdateRequestStatus handles PUT /requests/:id/status
+func (h *RequestHandler) UpdateRequestStatus(c *gin.Context) {
+	idStr := c.Param("id")
+	requestID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request ID",
+		})
+		return
+	}
+
+	var req UpdateStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.logger.Warnf("Invalid update status request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request data: " + err.Error(),
+		})
+		return
+	}
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+
+	// Update status
+	if err := h.requestUseCase.UpdateRequestStatus(c.Request.Context(), requestID, req.Status, userID); err != nil {
+		h.logger.Errorf("Failed to update request status %d: %v", requestID, err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Request status updated successfully",
+	})
+}
+
+// DeleteRequest handles DELETE /requests/:id
+func (h *RequestHandler) DeleteRequest(c *gin.Context) {
+	idStr := c.Param("id")
+	requestID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request ID",
+		})
+		return
+	}
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+
+	// Delete request
+	if err := h.requestUseCase.DeleteRequest(c.Request.Context(), requestID, userID); err != nil {
+		h.logger.Errorf("Failed to delete request %d: %v", requestID, err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Request deleted successfully",
+	})
+}
+
+// ListRequests handles GET /requests
+func (h *RequestHandler) ListRequests(c *gin.Context) {
+	// Parse query parameters
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	customerIDStr := c.Query("customer_id")
+	machineIDStr := c.Query("machine_id")
+	statusStr := c.Query("status")
+	priorityStr := c.Query("priority")
+	search := c.Query("search")
+	dateFromStr := c.Query("date_from")
+	dateToStr := c.Query("date_to")
+
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	// Parse filters
+	var customerID, machineID *int64
+	if customerIDStr != "" {
+		if id, err := strconv.ParseInt(customerIDStr, 10, 64); err == nil {
+			customerID = &id
+		}
+	}
+	if machineIDStr != "" {
+		if id, err := strconv.ParseInt(machineIDStr, 10, 64); err == nil {
+			machineID = &id
+		}
+	}
+
+	var status *entities.RequestStatus
+	if statusStr != "" {
+		s := entities.RequestStatus(statusStr)
+		if s.IsValid() {
+			status = &s
+		}
+	}
+
+	var priority *entities.RequestPriority
+	if priorityStr != "" {
+		p := entities.RequestPriority(priorityStr)
+		if p.IsValid() {
+			priority = &p
+		}
+	}
+
+	var dateFrom, dateTo *time.Time
+	if dateFromStr != "" {
+		if parsed, err := time.Parse("2006-01-02", dateFromStr); err == nil {
+			dateFrom = &parsed
+		}
+	}
+	if dateToStr != "" {
+		if parsed, err := time.Parse("2006-01-02", dateToStr); err == nil {
+			dateTo = &parsed
+		}
+	}
+
+	// Create filter
+	filter := entities.RequestFilter{
+		CustomerID: customerID,
+		MachineID:  machineID,
+		Status:     status,
+		Priority:   priority,
+		Search:     search,
+		DateFrom:   dateFrom,
+		DateTo:     dateTo,
+		Limit:      int64(pageSize),
+		Offset:     int64((page - 1) * pageSize),
+	}
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Get requests
+	requests, total, err := h.requestUseCase.ListRequests(c.Request.Context(), filter, userID, userRole)
+	if err != nil {
+		h.logger.Errorf("Failed to list requests: %v", err)
+		c.JSON(http.StatusInternalServerError, Response{
+			Success: false,
+			Error:   "Failed to retrieve requests",
+		})
+		return
+	}
+
+	// Convert to response format
+	requestResponses := make([]*RequestResponse, len(requests))
+	for i, request := range requests {
+		requestResponses[i] = &RequestResponse{
+			ID:          request.ID,
+			CustomerID:  request.CustomerID,
+			MachineID:   request.MachineID,
+			Title:       request.Title,
+			Description: request.Description,
+			Status:      request.Status,
+			Priority:    request.Priority,
+			Location:    request.Location,
+			Attachments: request.Attachments,
+			Budget:      request.Budget,
+			Deadline:    request.Deadline,
+			CreatedAt:   request.CreatedAt,
+			UpdatedAt:   request.UpdatedAt,
+		}
+	}
+
+	totalPages := int((total + int64(pageSize) - 1) / int64(pageSize))
+
+	c.JSON(http.StatusOK, RequestListResponse{
+		Requests:   requestResponses,
+		Total:      total,
+		Page:       page,
+		PageSize:   pageSize,
+		TotalPages: totalPages,
+	})
+}
+
+// GetRequestsByStatus handles GET /requests/status/:status
+func (h *RequestHandler) GetRequestsByStatus(c *gin.Context) {
+	statusStr := c.Param("status")
+	status := entities.RequestStatus(statusStr)
+
+	if !status.IsValid() {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid status: " + statusStr,
+		})
+		return
+	}
+
+	// Parse pagination
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	limit := int64(pageSize)
+	offset := int64((page - 1) * pageSize)
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Get requests by status
+	requests, err := h.requestUseCase.GetRequestsByStatus(c.Request.Context(), status, userID, userRole, limit, offset)
+	if err != nil {
+		h.logger.Errorf("Failed to get requests by status: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	// Convert to response format
+	requestResponses := make([]*RequestResponse, len(requests))
+	for i, request := range requests {
+		requestResponses[i] = &RequestResponse{
+			ID:          request.ID,
+			CustomerID:  request.CustomerID,
+			MachineID:   request.MachineID,
+			Title:       request.Title,
+			Description: request.Description,
+			Status:      request.Status,
+			Priority:    request.Priority,
+			Location:    request.Location,
+			Attachments: request.Attachments,
+			Budget:      request.Budget,
+			Deadline:    request.Deadline,
+			CreatedAt:   request.CreatedAt,
+			UpdatedAt:   request.UpdatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"requests":  requestResponses,
+		"status":    status,
+		"page":      page,
+		"page_size": pageSize,
+		"count":     len(requestResponses),
+	})
+}

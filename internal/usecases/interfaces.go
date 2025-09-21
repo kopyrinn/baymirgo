@@ -46,13 +46,24 @@ type RequestUseCase interface {
 
 // OfferUseCase defines the interface for offer operations
 type OfferUseCase interface {
-	Create(ctx context.Context, offer *entities.Offer) error
-	GetByID(ctx context.Context, id int64) (*entities.Offer, error)
-	Accept(ctx context.Context, offerID, customerID int64) error
-	Reject(ctx context.Context, offerID, customerID int64) error
-	CounterOffer(ctx context.Context, offerID, customerID int64) error
-	ListByRequest(ctx context.Context, requestID int64) ([]*entities.Offer, error)
-	ListByEngineer(ctx context.Context, engineerID int64, limit, offset int) ([]*entities.Offer, error)
+	// Basic operations
+	CreateOffer(ctx context.Context, offer *entities.Offer) (*entities.Offer, error)
+	GetOfferByID(ctx context.Context, id int64, userID int64, userRole string) (*entities.Offer, error)
+	UpdateOffer(ctx context.Context, offer *entities.Offer, userID int64, userRole string) (*entities.Offer, error)
+	DeleteOffer(ctx context.Context, id int64, userID int64, userRole string) error
+
+	// List operations
+	ListOffers(ctx context.Context, filter entities.OfferFilter, userID int64, userRole string) ([]*entities.Offer, int64, error)
+	GetOffersByRequest(ctx context.Context, requestID int64, userID int64, userRole string) ([]*entities.Offer, error)
+	GetOffersByEngineer(ctx context.Context, engineerID int64, userID int64, userRole string) ([]*entities.Offer, error)
+
+	// Status operations
+	AcceptOffer(ctx context.Context, offerID int64, userID int64) error
+	RejectOffer(ctx context.Context, offerID int64, userID int64) error
+	WithdrawOffer(ctx context.Context, offerID int64, userID int64) error
+
+	// Statistics
+	GetOfferStats(ctx context.Context, engineerID *int64, userID int64, userRole string) (map[entities.OfferStatus]int64, error)
 }
 
 // MessageUseCase defines the interface for message operations
