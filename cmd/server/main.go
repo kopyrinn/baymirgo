@@ -15,6 +15,7 @@ import (
 	"github.com/Olzzhas/baimir-go/internal/handlers"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
 	"github.com/Olzzhas/baimir-go/internal/repositories/postgres"
+	"github.com/Olzzhas/baimir-go/internal/storage"
 	"github.com/Olzzhas/baimir-go/internal/usecases"
 	"github.com/Olzzhas/baimir-go/pkg/auth"
 	"github.com/Olzzhas/baimir-go/pkg/database"
@@ -79,6 +80,25 @@ func main() {
 	offerHandler := handlers.NewOfferHandler(offerUseCase, appLogger)
 	messageHandler := handlers.NewMessageHandler(messageUseCase, appLogger)
 	repairHistoryHandler := handlers.NewRepairHistoryHandler(repairHistoryUseCase, appLogger)
+
+	// Initialize file storage
+	minioStorage, err := storage.NewMinioStorage(
+		"localhost:9000", // Minio endpoint
+		"minioadmin",     // Access key
+		"minioadmin",     // Secret key
+		"baimir-files",   // Bucket name
+		false,            // Use SSL
+		appLogger,
+	)
+	if err != nil {
+		appLogger.Errorf("Failed to initialize Minio storage: %v", err)
+		os.Exit(1)
+	}
+
+	// Initialize file components
+	fileRepository := postgres.NewFileRepository(pgDB.DB, appLogger)
+	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, minioStorage, appLogger)
+	fileHandler := handlers.NewFileHandler(fileUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -248,8 +268,26 @@ func main() {
 
 		}
 
-		// TODO: Add file upload routes
-		// TODO: Add file routes
+		// File routes
+		files := protected.Group("/files")
+		{
+			files.POST("", fileHandler.UploadFile)
+			files.GET("", fileHandler.ListFiles)
+			files.GET("/stats", fileHandler.GetFileStats)
+			files.GET("/usage", fileHandler.GetStorageUsage)
+			files.GET("/:id", fileHandler.GetFile)
+			files.PUT("/:id", fileHandler.UpdateFile)
+			files.DELETE("/:id", fileHandler.DeleteFile)
+			files.GET("/:id/download", fileHandler.DownloadFile)
+			files.GET("/:id/url", fileHandler.GetFileURL)
+			files.PUT("/:id/status", fileHandler.UpdateFileStatus)
+		}
+
+		// Entity-specific file routes
+		entities := protected.Group("/entities")
+		{
+			entities.GET("/:entity_type/:entity_id/files", fileHandler.GetFilesByEntity)
+		}
 
 		// Placeholder route
 		v1.GET("/", func(c *gin.Context) {

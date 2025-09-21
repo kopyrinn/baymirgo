@@ -2,6 +2,8 @@ package usecases
 
 import (
 	"context"
+	"io"
+	"mime/multipart"
 	"time"
 
 	"github.com/Olzzhas/baimir-go/internal/entities"
@@ -71,11 +73,30 @@ type OfferUseCase interface {
 
 
 
-// FileUseCase defines the interface for file operations
+// FileUseCase defines the interface for file business logic
 type FileUseCase interface {
-	Upload(ctx context.Context, filename string, data []byte, contentType string) (string, error)
-	GetDownloadURL(ctx context.Context, filename string) (string, error)
-	Delete(ctx context.Context, filename string) error
+	// File operations
+	UploadFile(ctx context.Context, fileHeader *multipart.FileHeader, entityType string, entityID *int64, description string, tags []string, userID int64, userRole string) (*entities.File, error)
+	GetFile(ctx context.Context, id int64, userID int64, userRole string) (*entities.File, error)
+	UpdateFile(ctx context.Context, file *entities.File, userID int64, userRole string) (*entities.File, error)
+	DeleteFile(ctx context.Context, id int64, userID int64, userRole string) error
+
+	// File content operations
+	DownloadFile(ctx context.Context, id int64, userID int64, userRole string) (io.ReadCloser, *entities.File, error)
+	GetFileURL(ctx context.Context, id int64, userID int64, userRole string) (string, *entities.File, error)
+
+	// List and search operations
+	ListFiles(ctx context.Context, filter entities.FileFilter, userID int64, userRole string) ([]*entities.File, int64, error)
+	GetFilesByEntity(ctx context.Context, entityType string, entityID int64, userID int64, userRole string, limit, offset int64) ([]*entities.File, error)
+	GetFilesByUploader(ctx context.Context, uploaderID int64, userID int64, userRole string, limit, offset int64) ([]*entities.File, error)
+	GetFilesByTags(ctx context.Context, tags []string, userID int64, userRole string, limit, offset int64) ([]*entities.File, error)
+
+	// Status operations
+	UpdateFileStatus(ctx context.Context, id int64, status entities.FileStatus, userID int64, userRole string) error
+
+	// Statistics
+	GetFileStats(ctx context.Context, uploaderID *int64, entityType *string, userID int64, userRole string) (map[string]interface{}, error)
+	GetStorageUsage(ctx context.Context, uploaderID *int64, userID int64, userRole string) (map[string]int64, error)
 }
 
 // MessageUseCase defines the interface for message operations
