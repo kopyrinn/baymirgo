@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"time"
 
 	"github.com/Olzzhas/baimir-go/internal/entities"
 )
@@ -68,13 +69,7 @@ type OfferUseCase interface {
 
 
 
-// RepairHistoryUseCase defines the interface for repair history operations
-type RepairHistoryUseCase interface {
-	Create(ctx context.Context, history *entities.RepairHistory) error
-	GetByID(ctx context.Context, id int64) (*entities.RepairHistory, error)
-	ListByMachine(ctx context.Context, machineID int64, limit, offset int) ([]*entities.RepairHistory, error)
-	ListByEngineer(ctx context.Context, engineerID int64, limit, offset int) ([]*entities.RepairHistory, error)
-}
+
 
 // FileUseCase defines the interface for file operations
 type FileUseCase interface {
@@ -105,4 +100,30 @@ type MessageUseCase interface {
 	// Statistics and utilities
 	GetMessageStats(ctx context.Context, requestID *int64, userID int64, userRole string) (map[string]int64, error)
 	CreateSystemMessage(ctx context.Context, requestID int64, content string) (*entities.Message, error)
+}
+
+// RepairHistoryUseCase defines the interface for repair history operations
+type RepairHistoryUseCase interface {
+	// Basic CRUD operations
+	CreateRepairHistory(ctx context.Context, history *entities.RepairHistory, userID int64, userRole string) (*entities.RepairHistory, error)
+	GetRepairHistory(ctx context.Context, id int64, userID int64, userRole string) (*entities.RepairHistory, error)
+	UpdateRepairHistory(ctx context.Context, history *entities.RepairHistory, userID int64, userRole string) (*entities.RepairHistory, error)
+	DeleteRepairHistory(ctx context.Context, id int64, userID int64, userRole string) error
+
+	// List and search operations
+	ListRepairHistories(ctx context.Context, filter entities.RepairHistoryFilter, userID int64, userRole string) ([]*entities.RepairHistory, int64, error)
+
+	// Specific queries
+	GetRepairHistoriesByRequest(ctx context.Context, requestID int64, userID int64, userRole string) ([]*entities.RepairHistory, error)
+	GetRepairHistoriesByMachine(ctx context.Context, machineID int64, limit, offset int64, userID int64, userRole string) ([]*entities.RepairHistory, error)
+	GetRepairHistoriesByEngineer(ctx context.Context, engineerID int64, limit, offset int64, userID int64, userRole string) ([]*entities.RepairHistory, error)
+	GetRepairHistoriesByCustomer(ctx context.Context, customerID int64, limit, offset int64, userID int64, userRole string) ([]*entities.RepairHistory, error)
+
+	// Status operations
+	UpdateRepairStatus(ctx context.Context, id int64, status entities.RepairStatus, userID int64, userRole string) error
+	CompleteRepair(ctx context.Context, id int64, actualDuration *int, qualityRating *int, customerFeedback string, userID int64, userRole string) error
+
+	// Statistics
+	GetRepairStats(ctx context.Context, engineerID *int64, customerID *int64, userID int64, userRole string) (map[string]interface{}, error)
+	GetCostSummary(ctx context.Context, dateFrom, dateTo *time.Time, userID int64, userRole string) (map[string]float64, error)
 }

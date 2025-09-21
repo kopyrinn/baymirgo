@@ -61,6 +61,7 @@ func main() {
 	requestRepository := postgres.NewRequestRepository(pgDB.DB, appLogger)
 	offerRepository := postgres.NewOfferRepository(pgDB.DB, appLogger)
 	messageRepository := postgres.NewMessageRepository(pgDB.DB, appLogger)
+	repairHistoryRepository := postgres.NewRepairHistoryRepository(pgDB.DB, appLogger)
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
@@ -68,6 +69,7 @@ func main() {
 	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, appLogger)
 	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, appLogger)
 	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, appLogger)
+	repairHistoryUseCase := usecases.NewRepairHistoryUseCase(repairHistoryRepository, requestRepository, machineRepository, userRepository, appLogger)
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
@@ -76,6 +78,7 @@ func main() {
 	requestHandler := handlers.NewRequestHandler(requestUseCase, appLogger)
 	offerHandler := handlers.NewOfferHandler(offerUseCase, appLogger)
 	messageHandler := handlers.NewMessageHandler(messageUseCase, appLogger)
+	repairHistoryHandler := handlers.NewRepairHistoryHandler(repairHistoryUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -226,10 +229,26 @@ func main() {
 				messages.POST("/:id/read", messageHandler.MarkMessageAsRead)
 			}
 
+			// Repair History routes
+			repairHistories := protected.Group("/repair-histories")
+			{
+				repairHistories.POST("", repairHistoryHandler.CreateRepairHistory)
+				repairHistories.GET("", repairHistoryHandler.ListRepairHistories)
+				repairHistories.GET("/stats", repairHistoryHandler.GetRepairStats)
+				repairHistories.GET("/cost-summary", repairHistoryHandler.GetCostSummary)
+				repairHistories.GET("/:id", repairHistoryHandler.GetRepairHistory)
+				repairHistories.PUT("/:id", repairHistoryHandler.UpdateRepairHistory)
+				repairHistories.DELETE("/:id", repairHistoryHandler.DeleteRepairHistory)
+				repairHistories.PUT("/:id/status", repairHistoryHandler.UpdateRepairStatus)
+				repairHistories.POST("/:id/complete", repairHistoryHandler.CompleteRepair)
+			}
+
+			// Request-specific repair history routes (moved to avoid conflicts)
+			requests.GET("/:id/repair-histories", repairHistoryHandler.GetRepairHistoriesByRequest)
 
 		}
 
-		// TODO: Add repair history routes
+		// TODO: Add file upload routes
 		// TODO: Add file routes
 
 		// Placeholder route
