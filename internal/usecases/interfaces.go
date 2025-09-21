@@ -148,3 +148,5 @@ type RepairHistoryUseCase interface {
 	GetRepairStats(ctx context.Context, engineerID *int64, customerID *int64, userID int64, userRole string) (map[string]interface{}, error)
 	GetCostSummary(ctx context.Context, dateFrom, dateTo *time.Time, userID int64, userRole string) (map[string]float64, error)
 }
+
+

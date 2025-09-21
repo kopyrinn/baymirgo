@@ -95,10 +95,17 @@ func main() {
 		os.Exit(1)
 	}
 
+
+
 	// Initialize file components
 	fileRepository := postgres.NewFileRepository(pgDB.DB, appLogger)
 	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, minioStorage, appLogger)
 	fileHandler := handlers.NewFileHandler(fileUseCase, appLogger)
+
+	// Initialize notification components
+	notificationRepository := postgres.NewNotificationRepository(pgDB.DB, appLogger)
+	notificationUseCase := usecases.NewNotificationUseCase(notificationRepository, userRepository, appLogger)
+	notificationHandler := handlers.NewNotificationHandler(notificationUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -287,6 +294,30 @@ func main() {
 		entities := protected.Group("/entities")
 		{
 			entities.GET("/:entity_type/:entity_id/files", fileHandler.GetFilesByEntity)
+		}
+
+		// Notification routes
+		notifications := protected.Group("/notifications")
+		{
+			notifications.POST("", notificationHandler.CreateNotification)
+			notifications.GET("", notificationHandler.ListNotifications)
+			notifications.GET("/stats", notificationHandler.GetNotificationStats)
+			notifications.DELETE("/cleanup", notificationHandler.CleanupExpiredNotifications)
+			notifications.GET("/:id", notificationHandler.GetNotification)
+			notifications.PUT("/:id", notificationHandler.UpdateNotification)
+			notifications.DELETE("/:id", notificationHandler.DeleteNotification)
+			notifications.PUT("/:id/read", notificationHandler.MarkAsRead)
+			notifications.PUT("/:id/unread", notificationHandler.MarkAsUnread)
+			notifications.PUT("/:id/hide", notificationHandler.HideNotification)
+		}
+
+		// User notification routes (using different path to avoid conflicts)
+		userNotifications := protected.Group("/user-notifications")
+		{
+			userNotifications.GET("/:user_id", notificationHandler.GetUserNotifications)
+			userNotifications.GET("/:user_id/unread", notificationHandler.GetUnreadNotifications)
+			userNotifications.GET("/:user_id/unread/count", notificationHandler.GetUnreadCount)
+			userNotifications.PUT("/:user_id/read-all", notificationHandler.MarkAllAsRead)
 		}
 
 		// Placeholder route
