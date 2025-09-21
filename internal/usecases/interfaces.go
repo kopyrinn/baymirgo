@@ -66,12 +66,7 @@ type OfferUseCase interface {
 	GetOfferStats(ctx context.Context, engineerID *int64, userID int64, userRole string) (map[entities.OfferStatus]int64, error)
 }
 
-// MessageUseCase defines the interface for message operations
-type MessageUseCase interface {
-	Send(ctx context.Context, message *entities.Message) error
-	GetByID(ctx context.Context, id int64) (*entities.Message, error)
-	ListByRequest(ctx context.Context, requestID, userID int64, limit, offset int) ([]*entities.Message, error)
-}
+
 
 // RepairHistoryUseCase defines the interface for repair history operations
 type RepairHistoryUseCase interface {
@@ -86,4 +81,28 @@ type FileUseCase interface {
 	Upload(ctx context.Context, filename string, data []byte, contentType string) (string, error)
 	GetDownloadURL(ctx context.Context, filename string) (string, error)
 	Delete(ctx context.Context, filename string) error
+}
+
+// MessageUseCase defines the interface for message operations
+type MessageUseCase interface {
+	// Basic CRUD operations
+	CreateMessage(ctx context.Context, message *entities.Message, userID int64, userRole string) (*entities.Message, error)
+	GetMessage(ctx context.Context, messageID int64, userID int64, userRole string) (*entities.Message, error)
+	UpdateMessage(ctx context.Context, message *entities.Message, userID int64, userRole string) (*entities.Message, error)
+	DeleteMessage(ctx context.Context, messageID int64, userID int64, userRole string) error
+
+	// List and search operations
+	ListMessages(ctx context.Context, filter entities.MessageFilter, userID int64, userRole string) ([]*entities.Message, int64, error)
+	GetRequestMessages(ctx context.Context, requestID int64, userID int64, userRole string, limit, offset int64) ([]*entities.Message, error)
+	GetConversation(ctx context.Context, requestID int64, userID1, userID2 int64, currentUserID int64, userRole string, limit, offset int64) ([]*entities.Message, error)
+
+	// Read status operations
+	MarkMessageAsRead(ctx context.Context, messageID int64, userID int64) error
+	MarkAllMessagesAsRead(ctx context.Context, requestID int64, userID int64) error
+	GetUnreadCount(ctx context.Context, requestID int64, userID int64) (int64, error)
+	GetUnreadMessages(ctx context.Context, userID int64, limit, offset int64) ([]*entities.Message, error)
+
+	// Statistics and utilities
+	GetMessageStats(ctx context.Context, requestID *int64, userID int64, userRole string) (map[string]int64, error)
+	CreateSystemMessage(ctx context.Context, requestID int64, content string) (*entities.Message, error)
 }

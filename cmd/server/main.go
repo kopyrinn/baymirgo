@@ -59,15 +59,15 @@ func main() {
 	userRepository := postgres.NewUserRepository(pgDB.DB, appLogger)
 	machineRepository := postgres.NewMachineRepository(pgDB.DB, appLogger)
 	requestRepository := postgres.NewRequestRepository(pgDB.DB, appLogger)
-
-	// Initialize repositories
 	offerRepository := postgres.NewOfferRepository(pgDB.DB, appLogger)
+	messageRepository := postgres.NewMessageRepository(pgDB.DB, appLogger)
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
 	machineUseCase := usecases.NewMachineUseCase(machineRepository, appLogger)
 	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, appLogger)
 	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, appLogger)
+	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, appLogger)
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
@@ -75,6 +75,7 @@ func main() {
 	machineHandler := handlers.NewMachineHandler(machineUseCase, appLogger)
 	requestHandler := handlers.NewRequestHandler(requestUseCase, appLogger)
 	offerHandler := handlers.NewOfferHandler(offerUseCase, appLogger)
+	messageHandler := handlers.NewMessageHandler(messageUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -193,6 +194,9 @@ func main() {
 				requests.DELETE("/:id", requestHandler.DeleteRequest)
 				// Request-specific offer routes
 				requests.GET("/:id/offers", offerHandler.GetOffersByRequest)
+				// Request-specific message routes
+				requests.GET("/:id/messages", messageHandler.GetRequestMessages)
+				requests.POST("/:id/messages/read-all", messageHandler.MarkAllMessagesAsRead)
 			}
 
 			// Offer management routes
@@ -208,9 +212,23 @@ func main() {
 				offers.POST("/:id/reject", offerHandler.RejectOffer)
 				offers.POST("/:id/withdraw", offerHandler.WithdrawOffer)
 			}
+
+			// Message routes
+			messages := protected.Group("/messages")
+			{
+				messages.POST("", messageHandler.CreateMessage)
+				messages.GET("", messageHandler.ListMessages)
+				messages.GET("/unread", messageHandler.GetUnreadMessages)
+				messages.GET("/stats", messageHandler.GetMessageStats)
+				messages.GET("/:id", messageHandler.GetMessage)
+				messages.PUT("/:id", messageHandler.UpdateMessage)
+				messages.DELETE("/:id", messageHandler.DeleteMessage)
+				messages.POST("/:id/read", messageHandler.MarkMessageAsRead)
+			}
+
+
 		}
 
-		// TODO: Add message routes
 		// TODO: Add repair history routes
 		// TODO: Add file routes
 
