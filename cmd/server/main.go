@@ -83,11 +83,11 @@ func main() {
 
 	// Initialize file storage
 	minioStorage, err := storage.NewMinioStorage(
-		"localhost:9000", // Minio endpoint
-		"minioadmin",     // Access key
-		"minioadmin",     // Secret key
-		"baimir-files",   // Bucket name
-		false,            // Use SSL
+		cfg.Minio.Endpoint,        // Minio endpoint
+		cfg.Minio.AccessKeyID,     // Access key
+		cfg.Minio.SecretAccessKey, // Secret key
+		cfg.Minio.BucketName,      // Bucket name
+		cfg.Minio.UseSSL,          // Use SSL
 		appLogger,
 	)
 	if err != nil {

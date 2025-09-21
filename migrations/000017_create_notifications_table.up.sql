@@ -46,7 +46,8 @@ CREATE INDEX idx_notifications_user_status ON notifications(user_id, status, cre
 CREATE INDEX idx_notifications_user_unread ON notifications(user_id, status, priority, created_at) WHERE status = 'unread';
 CREATE INDEX idx_notifications_user_type ON notifications(user_id, type, created_at);
 CREATE INDEX idx_notifications_priority_created ON notifications(priority, created_at);
-CREATE INDEX idx_notifications_active ON notifications(user_id, created_at) WHERE (expires_at IS NULL OR expires_at > NOW());
+-- Note: Removed partial index with NOW() function as it's not immutable
+-- CREATE INDEX idx_notifications_active ON notifications(user_id, created_at) WHERE (expires_at IS NULL OR expires_at > NOW());
 
 -- Create GIN indexes for full-text search
 CREATE INDEX idx_notifications_title_search ON notifications USING gin(to_tsvector('english', title));

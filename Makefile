@@ -22,13 +22,43 @@ clean:
 	rm -rf bin/
 	rm -f coverage.out coverage.html
 
-# Start Docker services
+# Docker commands for production
+docker-build:
+	docker-compose build app
+
 docker-up:
 	docker-compose up -d
 
-# Stop Docker services
 docker-down:
 	docker-compose down
+
+docker-logs:
+	docker-compose logs -f app
+
+docker-clean:
+	docker-compose down -v --remove-orphans
+	docker system prune -f
+
+# Docker commands for development
+docker-dev:
+	docker-compose -f docker-compose.dev.yml up --build -d
+
+docker-dev-stop:
+	docker-compose -f docker-compose.dev.yml down
+
+docker-dev-logs:
+	docker-compose -f docker-compose.dev.yml logs -f app-dev
+
+docker-dev-clean:
+	docker-compose -f docker-compose.dev.yml down -v --remove-orphans
+	docker system prune -f
+
+# Docker shell access
+docker-shell:
+	docker-compose exec app sh
+
+docker-shell-dev:
+	docker-compose -f docker-compose.dev.yml exec app-dev sh
 
 # Database commands
 .PHONY: db-up db-down db-reset db-migrate-up db-migrate-down db-migrate-create
@@ -116,19 +146,47 @@ dev-setup: deps docker-up
 # Help
 help:
 	@echo "Available commands:"
-	@echo "  build         - Build the application"
-	@echo "  run           - Run the application"
-	@echo "  test          - Run tests"
-	@echo "  test-coverage - Run tests with coverage"
-	@echo "  clean         - Clean build artifacts"
-	@echo "  docker-up     - Start Docker services"
-	@echo "  docker-down   - Stop Docker services"
-	@echo "  deps          - Install dependencies"
-	@echo "  migrate-up    - Run database migrations"
-	@echo "  migrate-down  - Rollback database migrations"
-	@echo "  migrate-create- Create new migration"
-	@echo "  fmt           - Format code"
-	@echo "  lint          - Lint code"
-	@echo "  swagger       - Generate swagger docs"
-	@echo "  dev-setup     - Setup development environment"
-	@echo "  help          - Show this help"
+	@echo ""
+	@echo "Build & Run:"
+	@echo "  build           - Build the application"
+	@echo "  run             - Run the application locally"
+	@echo ""
+	@echo "Docker Production:"
+	@echo "  docker-build    - Build Docker image"
+	@echo "  docker-up       - Start all services in production mode"
+	@echo "  docker-down     - Stop all services"
+	@echo "  docker-logs     - Show application logs"
+	@echo "  docker-clean    - Clean containers and volumes"
+	@echo "  docker-shell    - Open shell in app container"
+	@echo ""
+	@echo "Docker Development:"
+	@echo "  docker-dev      - Start services in development mode (hot reload)"
+	@echo "  docker-dev-stop - Stop development services"
+	@echo "  docker-dev-logs - Show development logs"
+	@echo "  docker-dev-clean- Clean development containers"
+	@echo "  docker-shell-dev- Open shell in dev container"
+	@echo ""
+	@echo "Database:"
+	@echo "  db-up           - Start database services only"
+	@echo "  db-down         - Stop database services"
+	@echo "  db-psql         - Connect to PostgreSQL"
+	@echo "  db-mongo        - Connect to MongoDB"
+	@echo "  db-status       - Check database status"
+	@echo ""
+	@echo "Migrations:"
+	@echo "  migrate-up      - Run database migrations"
+	@echo "  migrate-down    - Rollback database migrations"
+	@echo "  migrate-create  - Create new migration"
+	@echo ""
+	@echo "Testing & Quality:"
+	@echo "  test            - Run tests"
+	@echo "  test-coverage   - Run tests with coverage"
+	@echo "  fmt             - Format code"
+	@echo "  lint            - Lint code"
+	@echo ""
+	@echo "Other:"
+	@echo "  deps            - Install dependencies"
+	@echo "  swagger         - Generate swagger docs"
+	@echo "  dev-setup       - Setup development environment"
+	@echo "  clean           - Clean build artifacts"
+	@echo "  help            - Show this help"
