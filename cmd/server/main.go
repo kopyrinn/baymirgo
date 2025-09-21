@@ -57,13 +57,16 @@ func main() {
 
 	// Initialize repositories
 	userRepository := postgres.NewUserRepository(pgDB.DB, appLogger)
+	machineRepository := postgres.NewMachineRepository(pgDB.DB, appLogger)
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
+	machineUseCase := usecases.NewMachineUseCase(machineRepository, appLogger)
 
 	// Initialize handlers
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
 	userHandler := handlers.NewUserHandler(userUseCase, appLogger)
+	machineHandler := handlers.NewMachineHandler(machineUseCase, appLogger)
 
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
@@ -155,6 +158,19 @@ func main() {
 				users.PUT("/:id", userHandler.UpdateUser)
 				users.DELETE("/:id", middleware.RequireRole("admin"), userHandler.DeleteUser)
 				users.POST("/:id/change-password", userHandler.ChangePassword)
+			}
+
+			// Machine management routes
+			machines := protected.Group("/machines")
+			{
+				machines.POST("", machineHandler.CreateMachine)
+				machines.GET("", machineHandler.ListMachines)
+				machines.GET("/search", machineHandler.SearchMachines)
+				machines.GET("/:id", machineHandler.GetMachine)
+				machines.PUT("/:id", machineHandler.UpdateMachine)
+				machines.DELETE("/:id", middleware.RequireRole("admin"), machineHandler.DeleteMachine)
+				machines.POST("/:id/archive", machineHandler.ArchiveMachine)
+				machines.POST("/:id/restore", machineHandler.RestoreMachine)
 			}
 		}
 
