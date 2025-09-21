@@ -107,6 +107,11 @@ func main() {
 	notificationUseCase := usecases.NewNotificationUseCase(notificationRepository, userRepository, appLogger)
 	notificationHandler := handlers.NewNotificationHandler(notificationUseCase, appLogger)
 
+	// Initialize report components
+	reportRepository := postgres.NewReportRepository(pgDB.DB, appLogger)
+	reportUseCase := usecases.NewReportUseCase(reportRepository, userRepository, appLogger)
+	reportHandler := handlers.NewReportHandler(reportUseCase, appLogger)
+
 	// Set Gin mode
 	if cfg.LogLevel == "debug" {
 		gin.SetMode(gin.DebugMode)
@@ -318,6 +323,39 @@ func main() {
 			userNotifications.GET("/:user_id/unread", notificationHandler.GetUnreadNotifications)
 			userNotifications.GET("/:user_id/unread/count", notificationHandler.GetUnreadCount)
 			userNotifications.PUT("/:user_id/read-all", notificationHandler.MarkAllAsRead)
+		}
+
+		// Report routes
+		reports := protected.Group("/reports")
+		{
+			reports.POST("", reportHandler.CreateReport)
+			reports.GET("", reportHandler.ListReports)
+			reports.GET("/stats", reportHandler.GetReportStats)
+			reports.DELETE("/cleanup/expired", reportHandler.CleanupExpiredReports)
+			reports.DELETE("/cleanup/old", reportHandler.CleanupOldReports)
+			reports.GET("/:id", reportHandler.GetReport)
+			reports.PUT("/:id", reportHandler.UpdateReport)
+			reports.DELETE("/:id", reportHandler.DeleteReport)
+			reports.POST("/:id/generate", reportHandler.GenerateReport)
+			reports.POST("/:id/cancel", reportHandler.CancelReport)
+			reports.GET("/:id/download", reportHandler.DownloadReport)
+			reports.PUT("/:id/status", reportHandler.UpdateReportStatus)
+		}
+
+		// User report routes
+		userReports := protected.Group("/user-reports")
+		{
+			userReports.GET("/:user_id", reportHandler.GetUserReports)
+		}
+
+		// Predefined report routes
+		predefinedReports := protected.Group("/predefined-reports")
+		{
+			predefinedReports.POST("/requests", reportHandler.CreateRequestsReport)
+			predefinedReports.POST("/offers", reportHandler.CreateOffersReport)
+			predefinedReports.POST("/repairs", reportHandler.CreateRepairsReport)
+			predefinedReports.POST("/revenue", reportHandler.CreateRevenueReport)
+			predefinedReports.POST("/performance", reportHandler.CreatePerformanceReport)
 		}
 
 		// Placeholder route

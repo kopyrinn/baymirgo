@@ -149,4 +149,39 @@ type RepairHistoryUseCase interface {
 	GetCostSummary(ctx context.Context, dateFrom, dateTo *time.Time, userID int64, userRole string) (map[string]float64, error)
 }
 
+// ReportUseCase defines the interface for report business logic
+type ReportUseCase interface {
+	// Basic operations
+	CreateReport(ctx context.Context, report *entities.Report, userID int64, userRole string) (*entities.Report, error)
+	GetReport(ctx context.Context, id int64, userID int64, userRole string) (*entities.Report, error)
+	UpdateReport(ctx context.Context, report *entities.Report, userID int64, userRole string) (*entities.Report, error)
+	DeleteReport(ctx context.Context, id int64, userID int64, userRole string) error
+
+	// List and search operations
+	ListReports(ctx context.Context, filter entities.ReportFilter, userID int64, userRole string) ([]*entities.Report, int64, error)
+	GetUserReports(ctx context.Context, targetUserID int64, userID int64, userRole string, limit, offset int64) ([]*entities.Report, error)
+
+	// Report generation operations
+	GenerateReport(ctx context.Context, id int64, userID int64, userRole string) error
+	CancelReport(ctx context.Context, id int64, userID int64, userRole string) error
+	DownloadReport(ctx context.Context, id int64, userID int64, userRole string) (string, error)
+
+	// Status operations
+	UpdateReportStatus(ctx context.Context, id int64, status entities.ReportStatus, errorMsg string, userID int64, userRole string) error
+
+	// Cleanup operations
+	CleanupExpiredReports(ctx context.Context, userID int64, userRole string) (int64, error)
+	CleanupOldReports(ctx context.Context, olderThan time.Time, userID int64, userRole string) (int64, error)
+
+	// Statistics
+	GetReportStats(ctx context.Context, targetUserID *int64, userID int64, userRole string) (map[string]interface{}, error)
+
+	// Predefined reports
+	CreateRequestsReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
+	CreateOffersReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
+	CreateRepairsReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
+	CreateRevenueReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
+	CreatePerformanceReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
+}
+
 
