@@ -97,13 +97,19 @@ type File struct {
 	EntityType   string     `json:"entity_type" db:"entity_type"` // e.g., "machine", "request", "offer", "repair_history"
 	EntityID     *int64     `json:"entity_id,omitempty" db:"entity_id"`
 	Description  string     `json:"description" db:"description"`
-	Tags         []string   `json:"tags" db:"tags"` // JSON array
+	Tags         []string   `json:"tags" db:"tags"`         // JSON array
 	Metadata     string     `json:"metadata" db:"metadata"` // JSON object for additional metadata
 	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at"`
-	
+
 	// Related entities (populated by joins)
 	Uploader *User `json:"uploader,omitempty" db:"-"`
+}
+
+// FileWithURL represents a file with its access URL
+type FileWithURL struct {
+	File *File  `json:"file"`
+	URL  string `json:"url"`
 }
 
 // Validate validates the file data
@@ -111,71 +117,71 @@ func (f *File) Validate() error {
 	if strings.TrimSpace(f.OriginalName) == "" {
 		return fmt.Errorf("original name is required")
 	}
-	
+
 	if len(f.OriginalName) > 255 {
 		return fmt.Errorf("original name must be at most 255 characters")
 	}
-	
+
 	if strings.TrimSpace(f.StorageName) == "" {
 		return fmt.Errorf("storage name is required")
 	}
-	
+
 	if len(f.StorageName) > 255 {
 		return fmt.Errorf("storage name must be at most 255 characters")
 	}
-	
+
 	if strings.TrimSpace(f.StoragePath) == "" {
 		return fmt.Errorf("storage path is required")
 	}
-	
+
 	if len(f.StoragePath) > 500 {
 		return fmt.Errorf("storage path must be at most 500 characters")
 	}
-	
+
 	if strings.TrimSpace(f.MimeType) == "" {
 		return fmt.Errorf("mime type is required")
 	}
-	
+
 	if len(f.MimeType) > 100 {
 		return fmt.Errorf("mime type must be at most 100 characters")
 	}
-	
+
 	if !f.FileType.IsValid() {
 		return fmt.Errorf("invalid file type: %s", f.FileType)
 	}
-	
+
 	if !f.Status.IsValid() {
 		return fmt.Errorf("invalid file status: %s", f.Status)
 	}
-	
+
 	if f.Size < 0 {
 		return fmt.Errorf("file size cannot be negative")
 	}
-	
+
 	if f.Size > 100*1024*1024 { // 100MB limit
 		return fmt.Errorf("file size cannot exceed 100MB")
 	}
-	
+
 	if f.UploaderID <= 0 {
 		return fmt.Errorf("uploader ID is required")
 	}
-	
+
 	if strings.TrimSpace(f.EntityType) == "" {
 		return fmt.Errorf("entity type is required")
 	}
-	
+
 	if len(f.EntityType) > 50 {
 		return fmt.Errorf("entity type must be at most 50 characters")
 	}
-	
+
 	if len(f.Description) > 1000 {
 		return fmt.Errorf("description must be at most 1000 characters")
 	}
-	
+
 	if len(f.Tags) > 20 {
 		return fmt.Errorf("file can have at most 20 tags")
 	}
-	
+
 	// Validate tags
 	for _, tag := range f.Tags {
 		if strings.TrimSpace(tag) == "" {
@@ -185,11 +191,11 @@ func (f *File) Validate() error {
 			return fmt.Errorf("tag must be at most 50 characters")
 		}
 	}
-	
+
 	if len(f.Metadata) > 2000 {
 		return fmt.Errorf("metadata must be at most 2000 characters")
 	}
-	
+
 	return nil
 }
 
@@ -273,16 +279,16 @@ func DetermineFileType(mimeType string) FileType {
 	case strings.HasPrefix(mimeType, "audio/"):
 		return FileTypeAudio
 	case mimeType == "application/pdf" ||
-		 strings.HasPrefix(mimeType, "application/msword") ||
-		 strings.HasPrefix(mimeType, "application/vnd.openxmlformats-officedocument") ||
-		 strings.HasPrefix(mimeType, "application/vnd.ms-") ||
-		 mimeType == "text/plain" ||
-		 mimeType == "text/csv":
+		strings.HasPrefix(mimeType, "application/msword") ||
+		strings.HasPrefix(mimeType, "application/vnd.openxmlformats-officedocument") ||
+		strings.HasPrefix(mimeType, "application/vnd.ms-") ||
+		mimeType == "text/plain" ||
+		mimeType == "text/csv":
 		return FileTypeDocument
 	case mimeType == "application/zip" ||
-		 mimeType == "application/x-rar-compressed" ||
-		 mimeType == "application/x-tar" ||
-		 mimeType == "application/gzip":
+		mimeType == "application/x-rar-compressed" ||
+		mimeType == "application/x-tar" ||
+		mimeType == "application/gzip":
 		return FileTypeArchive
 	default:
 		return FileTypeOther
@@ -301,20 +307,20 @@ func GetMimeTypeFromExtension(filename string) string {
 
 // FileFilter represents filters for listing files
 type FileFilter struct {
-	EntityType   *string     `json:"entity_type,omitempty"`
-	EntityID     *int64      `json:"entity_id,omitempty"`
-	UploaderID   *int64      `json:"uploader_id,omitempty"`
-	FileType     *FileType   `json:"file_type,omitempty"`
-	Status       *FileStatus `json:"status,omitempty"`
-	MimeType     *string     `json:"mime_type,omitempty"`
-	MinSize      *int64      `json:"min_size,omitempty"`
-	MaxSize      *int64      `json:"max_size,omitempty"`
-	DateFrom     *time.Time  `json:"date_from,omitempty"`
-	DateTo       *time.Time  `json:"date_to,omitempty"`
-	Tags         []string    `json:"tags,omitempty"`
-	Search       string      `json:"search,omitempty"` // Search in original_name, description
-	Limit        int64       `json:"limit,omitempty"`
-	Offset       int64       `json:"offset,omitempty"`
+	EntityType *string     `json:"entity_type,omitempty"`
+	EntityID   *int64      `json:"entity_id,omitempty"`
+	UploaderID *int64      `json:"uploader_id,omitempty"`
+	FileType   *FileType   `json:"file_type,omitempty"`
+	Status     *FileStatus `json:"status,omitempty"`
+	MimeType   *string     `json:"mime_type,omitempty"`
+	MinSize    *int64      `json:"min_size,omitempty"`
+	MaxSize    *int64      `json:"max_size,omitempty"`
+	DateFrom   *time.Time  `json:"date_from,omitempty"`
+	DateTo     *time.Time  `json:"date_to,omitempty"`
+	Tags       []string    `json:"tags,omitempty"`
+	Search     string      `json:"search,omitempty"` // Search in original_name, description
+	Limit      int64       `json:"limit,omitempty"`
+	Offset     int64       `json:"offset,omitempty"`
 }
 
 // FileRepository defines the interface for file data operations
@@ -324,21 +330,22 @@ type FileRepository interface {
 	GetByID(ctx context.Context, id int64) (*File, error)
 	Update(ctx context.Context, file *File) (*File, error)
 	Delete(ctx context.Context, id int64) error
-	
+
 	// List and search operations
 	List(ctx context.Context, filter FileFilter) ([]*File, error)
 	Count(ctx context.Context, filter FileFilter) (int64, error)
-	
+
 	// Specific queries
 	GetByStorageName(ctx context.Context, storageName string) (*File, error)
+	GetByStoragePaths(ctx context.Context, storagePaths []string) ([]*File, error)
 	GetByEntity(ctx context.Context, entityType string, entityID int64, limit, offset int64) ([]*File, error)
 	GetByUploader(ctx context.Context, uploaderID int64, limit, offset int64) ([]*File, error)
 	GetByTags(ctx context.Context, tags []string, limit, offset int64) ([]*File, error)
-	
+
 	// Status operations
 	UpdateStatus(ctx context.Context, id int64, status FileStatus) error
 	GetByStatus(ctx context.Context, status FileStatus, limit, offset int64) ([]*File, error)
-	
+
 	// Statistics
 	GetFileStats(ctx context.Context, uploaderID *int64, entityType *string) (map[string]interface{}, error)
 	GetStorageUsage(ctx context.Context, uploaderID *int64) (map[string]int64, error)

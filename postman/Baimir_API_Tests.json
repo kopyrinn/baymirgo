@@ -1,0 +1,335 @@
+{
+	"info": {
+		"_postman_id": "baimir-api-tests",
+		"name": "Baimir Platform API - Automated Tests",
+		"description": "Автоматизированные тесты для API платформы Baimir",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Health Check Tests",
+			"item": [
+				{
+					"name": "System Health Check",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has correct structure', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response).to.have.property('status');",
+									"    pm.expect(response).to.have.property('service');",
+									"    pm.expect(response).to.have.property('database');",
+									"    pm.expect(response.service).to.equal('baimir-api');",
+									"});",
+									"",
+									"pm.test('All services are healthy', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response.status).to.equal('ok');",
+									"    pm.expect(response.database.postgres.status).to.equal('ok');",
+									"    pm.expect(response.database.mongodb.status).to.equal('ok');",
+									"});",
+									"",
+									"pm.test('Response time is acceptable', function () {",
+									"    pm.expect(pm.response.responseTime).to.be.below(2000);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": ["{{base_url}}"],
+							"path": ["health"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Authentication Flow Tests",
+			"item": [
+				{
+					"name": "User Registration",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Generate unique email for testing",
+									"const timestamp = Date.now();",
+									"pm.environment.set('test_email', `test.user.${timestamp}@example.com`);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response contains user data', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response).to.have.property('user');",
+									"    pm.expect(response.user).to.have.property('id');",
+									"    pm.expect(response.user).to.have.property('email');",
+									"    pm.expect(response.user.email).to.equal(pm.environment.get('test_email'));",
+									"});",
+									"",
+									"pm.test('Response contains tokens', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response).to.have.property('access_token');",
+									"    pm.expect(response).to.have.property('refresh_token');",
+									"    ",
+									"    // Save tokens for subsequent tests",
+									"    pm.environment.set('access_token', response.access_token);",
+									"    pm.environment.set('refresh_token', response.refresh_token);",
+									"    pm.environment.set('user_id', response.user.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"TestPassword123!\",\n  \"full_name\": \"Test User\",\n  \"phone\": \"+7-777-000-0001\",\n  \"role\": \"factory_owner\",\n  \"company_name\": \"Test Factory\",\n  \"location\": \"Test City\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/register",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "User Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Login successful', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response).to.have.property('access_token');",
+									"    pm.expect(response).to.have.property('user');",
+									"    pm.expect(response.user.email).to.equal(pm.environment.get('test_email'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"TestPassword123!\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "login"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Machine Management Tests",
+			"item": [
+				{
+					"name": "Create Machine",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Machine created successfully', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response).to.have.property('id');",
+									"    pm.expect(response).to.have.property('name');",
+									"    pm.expect(response.name).to.equal('Test CNC Machine');",
+									"    ",
+									"    // Save machine ID for subsequent tests",
+									"    pm.environment.set('test_machine_id', response.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Test CNC Machine\",\n  \"type\": \"CNC\",\n  \"manufacturer\": \"Test Manufacturer\",\n  \"model\": \"TEST-001\",\n  \"serial_number\": \"TEST123456\",\n  \"year_manufactured\": 2024,\n  \"location\": \"Test Location\",\n  \"specifications\": {\n    \"power\": \"15kW\",\n    \"weight\": \"2000kg\"\n  },\n  \"purchase_date\": \"2024-01-01T00:00:00Z\",\n  \"purchase_price\": 50000.00\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines"]
+						}
+					}
+				},
+				{
+					"name": "Get Machine by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Machine data is correct', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response.id).to.equal(pm.environment.get('test_machine_id'));",
+									"    pm.expect(response.name).to.equal('Test CNC Machine');",
+									"    pm.expect(response.type).to.equal('CNC');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines/{{test_machine_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines", "{{test_machine_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Request Management Tests",
+			"item": [
+				{
+					"name": "Create Request",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Request created successfully', function () {",
+									"    const response = pm.response.json();",
+									"    pm.expect(response).to.have.property('id');",
+									"    pm.expect(response).to.have.property('title');",
+									"    pm.expect(response.title).to.equal('Test Repair Request');",
+									"    ",
+									"    // Save request ID for subsequent tests",
+									"    pm.environment.set('test_request_id', response.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"machine_id\": \"{{test_machine_id}}\",\n  \"title\": \"Test Repair Request\",\n  \"description\": \"Test description for repair request\",\n  \"priority\": \"medium\",\n  \"urgency_level\": \"normal\",\n  \"budget_min\": 1000.00,\n  \"budget_max\": 5000.00,\n  \"location\": \"Test Location\",\n  \"contact_person\": \"Test Person\",\n  \"contact_phone\": \"+7-777-000-0001\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests"]
+						}
+					}
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Global pre-request script",
+					"console.log('Running test: ' + pm.info.requestName);"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Global test script",
+					"pm.test('Response time is reasonable', function () {",
+					"    pm.expect(pm.response.responseTime).to.be.below(5000);",
+					"});",
+					"",
+					"pm.test('Response has correct content type', function () {",
+					"    if (pm.response.code !== 204) {",
+					"        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+					"    }",
+					"});"
+				]
+			}
+		}
+	]
+}

@@ -1,0 +1,1586 @@
+{
+	"info": {
+		"_postman_id": "baimir-api-collection",
+		"name": "Baimir Platform API",
+		"description": "Complete API collection for Baimir - Industrial Equipment Repair Platform",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "baimir-platform"
+	},
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Register User",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\",\n  \"full_name\": \"John Doe\",\n  \"phone\": \"+1234567890\",\n  \"role\": \"factory_owner\",\n  \"company_name\": \"Example Factory\",\n  \"location\": \"New York, USA\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/register",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "Login User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('access_token', response.access_token);",
+									"    pm.environment.set('refresh_token', response.refresh_token);",
+									"    pm.environment.set('user_id', response.user.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Refresh Token",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/refresh",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "refresh"]
+						}
+					}
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/logout",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "auth", "logout"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "Get Current User Profile",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/profile",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "profile"]
+						}
+					}
+				},
+				{
+					"name": "Update Current User Profile",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"John\",\n  \"surname\": \"Doe Updated\",\n  \"phone\": \"+77771234568\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/me",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "users", "me"]
+						}
+					}
+				},
+				{
+					"name": "Get All Users",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users?page=1&limit=10&role=engineer",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "users"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "role",
+									"value": "engineer"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get User by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "users", "{{user_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Update User",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"full_name\": \"Updated Name\",\n  \"phone\": \"+1234567892\",\n  \"is_active\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "users", "{{user_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Delete User",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/{{user_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "users", "{{user_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Get User Statistics",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/stats",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "users", "stats"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Machines",
+			"item": [
+				{
+					"name": "Create Machine",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('machine_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"CNC Machine Model X1\",\n  \"type\": \"CNC\",\n  \"manufacturer\": \"ACME Manufacturing\",\n  \"model\": \"X1-2024\",\n  \"serial_number\": \"SN123456789\",\n  \"year_manufactured\": 2024,\n  \"location\": \"Factory Floor A, Section 1\",\n  \"specifications\": {\n    \"power\": \"15kW\",\n    \"weight\": \"2500kg\",\n    \"dimensions\": \"2x3x1.5m\"\n  },\n  \"purchase_date\": \"2024-01-15T00:00:00Z\",\n  \"purchase_price\": 150000.00,\n  \"warranty_expiry\": \"2026-01-15T00:00:00Z\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines"]
+						}
+					}
+				},
+				{
+					"name": "Get All Machines",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines?page=1&limit=10&type=CNC&status=active",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "type",
+									"value": "CNC"
+								},
+								{
+									"key": "status",
+									"value": "active"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Machine by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines/{{machine_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines", "{{machine_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Update Machine",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated CNC Machine\",\n  \"location\": \"Factory Floor B, Section 2\",\n  \"status\": \"maintenance\",\n  \"specifications\": {\n    \"power\": \"18kW\",\n    \"weight\": \"2500kg\",\n    \"dimensions\": \"2x3x1.5m\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines/{{machine_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines", "{{machine_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Delete Machine",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines/{{machine_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines", "{{machine_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Get Machine Statistics",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines/stats",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines", "stats"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Requests",
+			"item": [
+				{
+					"name": "Create Request",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('request_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"machine_id\": \"{{machine_id}}\",\n  \"title\": \"CNC Machine Spindle Repair\",\n  \"description\": \"The spindle is making unusual noises and vibrating excessively during operation. Need immediate repair.\",\n  \"priority\": \"high\",\n  \"urgency_level\": \"urgent\",\n  \"preferred_completion_date\": \"2024-10-01T00:00:00Z\",\n  \"budget_min\": 5000.00,\n  \"budget_max\": 15000.00,\n  \"location\": \"Factory Floor A, Section 1\",\n  \"contact_person\": \"John Smith\",\n  \"contact_phone\": \"+1234567890\",\n  \"additional_requirements\": \"Must be completed during weekend to avoid production downtime\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests"]
+						}
+					}
+				},
+				{
+					"name": "Get All Requests",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests?page=1&limit=10&status=open&priority=high",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "status",
+									"value": "open"
+								},
+								{
+									"key": "priority",
+									"value": "high"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Request by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Update Request",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Updated CNC Machine Spindle Repair\",\n  \"description\": \"Updated description with more details about the issue\",\n  \"priority\": \"medium\",\n  \"budget_max\": 20000.00,\n  \"additional_requirements\": \"Updated requirements\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Delete Request",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Update Request Status",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"in_progress\",\n  \"notes\": \"Request has been assigned to engineer\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}/status",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}", "status"]
+						}
+					}
+				},
+				{
+					"name": "Get Request Statistics",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/stats",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "stats"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Offers",
+			"item": [
+				{
+					"name": "Create Offer",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('offer_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"request_id\": \"{{request_id}}\",\n  \"price\": 12000.00,\n  \"estimated_duration\": 48,\n  \"description\": \"Complete spindle repair including bearing replacement and balancing. Will use OEM parts with 1-year warranty.\",\n  \"materials_cost\": 8000.00,\n  \"labor_cost\": 4000.00,\n  \"warranty_period\": 365,\n  \"start_date\": \"2024-09-25T00:00:00Z\",\n  \"completion_date\": \"2024-09-27T00:00:00Z\",\n  \"terms_conditions\": \"Payment terms: 50% upfront, 50% on completion. All work guaranteed for 1 year.\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/offers",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "offers"]
+						}
+					}
+				},
+				{
+					"name": "Get All Offers",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/offers?page=1&limit=10&status=pending",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "offers"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "status",
+									"value": "pending"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Offer by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/offers/{{offer_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "offers", "{{offer_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Update Offer",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"price\": 11000.00,\n  \"estimated_duration\": 36,\n  \"description\": \"Updated offer with reduced price and faster completion\",\n  \"materials_cost\": 7000.00,\n  \"labor_cost\": 4000.00\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/offers/{{offer_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "offers", "{{offer_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Accept Offer",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"accepted\",\n  \"notes\": \"Offer accepted. Please proceed with the repair.\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/offers/{{offer_id}}/status",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "offers", "{{offer_id}}", "status"]
+						}
+					}
+				},
+				{
+					"name": "Get Offers by Request",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}/offers",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}", "offers"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Messages",
+			"item": [
+				{
+					"name": "Send Message",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('message_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"request_id\": \"{{request_id}}\",\n  \"recipient_id\": \"{{user_id}}\",\n  \"content\": \"Hello, I have a question about the repair timeline. Can you provide more details?\",\n  \"message_type\": \"text\",\n  \"priority\": \"normal\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/messages",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "messages"]
+						}
+					}
+				},
+				{
+					"name": "Get Messages by Request",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}/messages?page=1&limit=20",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}", "messages"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "20"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get All Messages",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/messages?page=1&limit=10&is_read=false",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "messages"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "is_read",
+									"value": "false"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Mark Message as Read",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"is_read\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/messages/{{message_id}}/read",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "messages", "{{message_id}}", "read"]
+						}
+					}
+				},
+				{
+					"name": "Delete Message",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/messages/{{message_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "messages", "{{message_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Files",
+			"item": [
+				{
+					"name": "Upload File",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('file_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": []
+								},
+								{
+									"key": "name",
+									"value": "Machine Diagram",
+									"type": "text"
+								},
+								{
+									"key": "description",
+									"value": "Technical diagram of the CNC machine",
+									"type": "text"
+								},
+								{
+									"key": "category",
+									"value": "technical_document",
+									"type": "text"
+								},
+								{
+									"key": "related_entity_type",
+									"value": "machine",
+									"type": "text"
+								},
+								{
+									"key": "related_entity_id",
+									"value": "{{machine_id}}",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/files",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files"]
+						}
+					}
+				},
+				{
+					"name": "Get All Files",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files?page=1&limit=10&category=technical_document",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "category",
+									"value": "technical_document"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get File by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/{{file_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files", "{{file_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Download File",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/{{file_id}}/download",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files", "{{file_id}}", "download"]
+						}
+					}
+				},
+				{
+					"name": "Get File URL",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/{{file_id}}/url",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files", "{{file_id}}", "url"]
+						}
+					}
+				},
+				{
+					"name": "Update File",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Machine Diagram\",\n  \"description\": \"Updated technical diagram with latest modifications\",\n  \"category\": \"technical_document\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/{{file_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files", "{{file_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Delete File",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/{{file_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "files", "{{file_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Notifications",
+			"item": [
+				{
+					"name": "Get All Notifications",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/notifications?page=1&limit=10&is_read=false",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "notifications"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "is_read",
+									"value": "false"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Notification by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/notifications/{{notification_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "notifications", "{{notification_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Mark Notification as Read",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"is_read\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/notifications/{{notification_id}}/read",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "notifications", "{{notification_id}}", "read"]
+						}
+					}
+				},
+				{
+					"name": "Mark All Notifications as Read",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/notifications/mark-all-read",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "notifications", "mark-all-read"]
+						}
+					}
+				},
+				{
+					"name": "Delete Notification",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/notifications/{{notification_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "notifications", "{{notification_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Reports",
+			"item": [
+				{
+					"name": "Create Custom Report",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('report_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Monthly Repair Summary\",\n  \"description\": \"Summary of all repairs completed in the current month\",\n  \"report_type\": \"custom\",\n  \"parameters\": {\n    \"date_from\": \"2024-09-01T00:00:00Z\",\n    \"date_to\": \"2024-09-30T23:59:59Z\",\n    \"include_costs\": true,\n    \"group_by\": \"machine_type\"\n  },\n  \"format\": \"pdf\",\n  \"schedule\": \"monthly\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/reports",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "reports"]
+						}
+					}
+				},
+				{
+					"name": "Get All Reports",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/reports?page=1&limit=10&status=completed",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "reports"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "status",
+									"value": "completed"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Report by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/reports/{{report_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "reports", "{{report_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Generate Report",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/reports/{{report_id}}/generate",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "reports", "{{report_id}}", "generate"]
+						}
+					}
+				},
+				{
+					"name": "Download Report",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/reports/{{report_id}}/download",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "reports", "{{report_id}}", "download"]
+						}
+					}
+				},
+				{
+					"name": "Create Requests Report",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"date_from\": \"2024-09-01T00:00:00Z\",\n  \"date_to\": \"2024-09-30T23:59:59Z\",\n  \"status\": \"completed\",\n  \"priority\": \"high\",\n  \"format\": \"pdf\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/predefined-reports/requests",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "predefined-reports", "requests"]
+						}
+					}
+				},
+				{
+					"name": "Create Revenue Report",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"date_from\": \"2024-09-01T00:00:00Z\",\n  \"date_to\": \"2024-09-30T23:59:59Z\",\n  \"group_by\": \"month\",\n  \"include_projections\": true,\n  \"format\": \"excel\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/predefined-reports/revenue",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "predefined-reports", "revenue"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Repair History",
+			"item": [
+				{
+					"name": "Create Repair History",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.environment.set('repair_history_id', response.id);",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"request_id\": \"{{request_id}}\",\n  \"machine_id\": \"{{machine_id}}\",\n  \"repair_type\": \"preventive\",\n  \"description\": \"Replaced spindle bearings and performed alignment\",\n  \"parts_used\": [\n    {\n      \"name\": \"Spindle Bearing Set\",\n      \"part_number\": \"SB-12345\",\n      \"quantity\": 2,\n      \"cost\": 500.00\n    }\n  ],\n  \"labor_hours\": 8.5,\n  \"labor_cost\": 850.00,\n  \"total_cost\": 1350.00,\n  \"start_date\": \"2024-09-25T08:00:00Z\",\n  \"completion_date\": \"2024-09-25T16:30:00Z\",\n  \"technician_notes\": \"Repair completed successfully. Machine tested and operational.\",\n  \"warranty_period\": 365,\n  \"next_maintenance_date\": \"2025-03-25T00:00:00Z\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/repair-histories",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "repair-histories"]
+						}
+					}
+				},
+				{
+					"name": "Get All Repair Histories",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/repair-histories?page=1&limit=10&repair_type=corrective",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "repair-histories"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "repair_type",
+									"value": "corrective"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Repair History by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/repair-histories/{{repair_history_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "repair-histories", "{{repair_history_id}}"]
+						}
+					}
+				},
+				{
+					"name": "Get Repair Histories by Machine",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/machines/{{machine_id}}/repair-histories",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "machines", "{{machine_id}}", "repair-histories"]
+						}
+					}
+				},
+				{
+					"name": "Get Repair Histories by Request",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/v1/requests/{{request_id}}/repair-histories",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "requests", "{{request_id}}", "repair-histories"]
+						}
+					}
+				},
+				{
+					"name": "Update Repair History",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"description\": \"Updated repair description with additional details\",\n  \"technician_notes\": \"Updated notes: Additional calibration performed\",\n  \"total_cost\": 1400.00,\n  \"next_maintenance_date\": \"2025-06-25T00:00:00Z\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/repair-histories/{{repair_history_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "repair-histories", "{{repair_history_id}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Health Check & System",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": ["{{base_url}}"],
+							"path": ["health"]
+						}
+					}
+				},
+				{
+					"name": "API Info",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", ""]
+						}
+					}
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8080",
+			"type": "string"
+		}
+	]
+}

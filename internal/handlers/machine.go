@@ -1,27 +1,31 @@
 package handlers
 
 import (
+	"fmt"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
 	"github.com/Olzzhas/baimir-go/internal/usecases"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/gin-gonic/gin"
 )
 
 // MachineHandler handles machine-related HTTP requests
 type MachineHandler struct {
 	machineUseCase *usecases.MachineUseCaseImpl
+	fileUseCase    usecases.FileUseCase
 	logger         *logger.Logger
 }
 
 // NewMachineHandler creates a new machine handler
-func NewMachineHandler(machineUseCase *usecases.MachineUseCaseImpl, logger *logger.Logger) *MachineHandler {
+func NewMachineHandler(machineUseCase *usecases.MachineUseCaseImpl, fileUseCase usecases.FileUseCase, logger *logger.Logger) *MachineHandler {
 	return &MachineHandler{
 		machineUseCase: machineUseCase,
+		fileUseCase:    fileUseCase,
 		logger:         logger,
 	}
 }
@@ -275,6 +279,223 @@ func (h *MachineHandler) RestoreMachine(c *gin.Context) {
 	})
 }
 
+// CreateMachineWithFiles creates a new machine with file attachments
+func (h *MachineHandler) CreateMachineWithFiles(c *gin.Context) {
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Only admins and engineers can create machines
+	if userRole != "admin" && userRole != "engineer" {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "Only administrators and engineers can create machines",
+		})
+		return
+	}
+
+	// Parse multipart form
+	err := c.Request.ParseMultipartForm(100 << 20) // 100MB max
+	if err != nil {
+		h.logger.Warnf("Failed to parse multipart form: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Failed to parse form data: " + err.Error(),
+		})
+		return
+	}
+
+	// Parse required fields
+	manufacturer := c.PostForm("manufacturer")
+	if manufacturer == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "manufacturer is required",
+		})
+		return
+	}
+
+	country := c.PostForm("country")
+	if country == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "country is required",
+		})
+		return
+	}
+
+	model := c.PostForm("model")
+	if model == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "model is required",
+		})
+		return
+	}
+
+	yearStr := c.PostForm("year")
+	if yearStr == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "year is required",
+		})
+		return
+	}
+
+	year, err := strconv.Atoi(yearStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid year format",
+		})
+		return
+	}
+
+	serialNumber := c.PostForm("serial_number")
+	if serialNumber == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "serial_number is required",
+		})
+		return
+	}
+
+	// Parse optional fields
+	description := c.PostForm("description")
+
+	// Create machine request
+	req := &usecases.CreateMachineRequest{
+		Manufacturer: manufacturer,
+		Country:      country,
+		Model:        model,
+		Year:         year,
+		Description:  description,
+		SerialNumber: serialNumber,
+		Attachments:  []string{}, // Will be updated after file uploads
+	}
+
+	// Create machine first
+	createdMachine, err := h.machineUseCase.CreateMachine(c.Request.Context(), req)
+	if err != nil {
+		h.logger.Errorf("Failed to create machine: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	// Handle file uploads if any
+	var uploadedFiles []*entities.File
+	var attachmentPaths []string
+	form := c.Request.MultipartForm
+	if form != nil && form.File != nil {
+		files := form.File["files"]
+		for _, fileHeader := range files {
+			// Upload each file
+			file, err := h.uploadFileForMachine(c, fileHeader, createdMachine.ID, userID, userRole)
+			if err != nil {
+				h.logger.Warnf("Failed to upload file %s: %v", fileHeader.Filename, err)
+				// Continue with other files, don't fail the whole machine creation
+				continue
+			}
+			uploadedFiles = append(uploadedFiles, file)
+			// Add file path to attachments
+			attachmentPaths = append(attachmentPaths, file.StoragePath)
+		}
+	}
+
+	// Update machine with attachment paths if files were uploaded
+	if len(attachmentPaths) > 0 {
+		updateReq := &usecases.UpdateMachineRequest{
+			Attachments: attachmentPaths,
+		}
+		updatedMachine, err := h.machineUseCase.UpdateMachine(c.Request.Context(), createdMachine.ID, updateReq)
+		if err != nil {
+			h.logger.Warnf("Failed to update machine with attachments: %v", err)
+			// Don't fail the whole request, just log the warning
+		} else {
+			createdMachine = updatedMachine
+		}
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message":        "Machine created successfully",
+		"files_count":    len(uploadedFiles),
+		"machine":        createdMachine,
+		"uploaded_files": uploadedFiles,
+	})
+}
+
+// uploadFileForMachine uploads a file and associates it with a machine
+func (h *MachineHandler) uploadFileForMachine(c *gin.Context, fileHeader *multipart.FileHeader, machineID int64, userID int64, userRole string) (*entities.File, error) {
+	if h.fileUseCase == nil {
+		return nil, fmt.Errorf("file upload not supported")
+	}
+
+	// Validate file size (100MB limit)
+	if fileHeader.Size > 100*1024*1024 {
+		return nil, fmt.Errorf("file size exceeds 100MB limit")
+	}
+
+	if fileHeader.Size <= 0 {
+		return nil, fmt.Errorf("file is empty")
+	}
+
+	// Validate file type
+	allowedTypes := map[string]bool{
+		"image/jpeg":         true,
+		"image/png":          true,
+		"image/gif":          true,
+		"image/webp":         true,
+		"application/pdf":    true,
+		"application/msword": true,
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": true,
+		"application/vnd.ms-excel": true,
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": true,
+		"text/plain":      true,
+		"video/mp4":       true,
+		"video/avi":       true,
+		"video/quicktime": true,
+	}
+
+	// Open file to detect MIME type
+	file, err := fileHeader.Open()
+	if err != nil {
+		return nil, fmt.Errorf("failed to open file: %w", err)
+	}
+	defer file.Close()
+
+	// Read first 512 bytes to detect content type
+	buffer := make([]byte, 512)
+	_, err = file.Read(buffer)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read file: %w", err)
+	}
+
+	mimeType := http.DetectContentType(buffer)
+	if !allowedTypes[mimeType] {
+		return nil, fmt.Errorf("file type not allowed: %s", mimeType)
+	}
+
+	// Upload file
+	uploadedFile, err := h.fileUseCase.UploadFile(
+		c.Request.Context(),
+		fileHeader,
+		"machine",
+		&machineID,
+		"Machine attachment",
+		[]string{"machine", "attachment"},
+		userID,
+		userRole,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upload file: %w", err)
+	}
+
+	return uploadedFile, nil
+}
+
 // ListMachines handles GET /machines
 func (h *MachineHandler) ListMachines(c *gin.Context) {
 	// Parse query parameters
@@ -429,10 +650,10 @@ func (h *MachineHandler) SearchMachines(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"machines": machineResponses,
-		"query":    query,
-		"page":     page,
+		"machines":  machineResponses,
+		"query":     query,
+		"page":      page,
 		"page_size": pageSize,
-		"count":    len(machineResponses),
+		"count":     len(machineResponses),
 	})
 }

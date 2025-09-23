@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 )
 
 // fileDB represents file data structure for database operations
@@ -92,7 +93,7 @@ func (r *FileRepository) Create(ctx context.Context, file *entities.File) (*enti
 		RETURNING id, created_at, updated_at`
 
 	var createdFile entities.File = *file
-	
+
 	// Convert tags to JSON
 	tagsJSON, err := json.Marshal(file.Tags)
 	if err != nil {
@@ -112,7 +113,7 @@ func (r *FileRepository) Create(ctx context.Context, file *entities.File) (*enti
 		return nil, fmt.Errorf("failed to create file: %w", err)
 	}
 
-	r.logger.Infof("File created successfully: ID=%d, Name=%s, UploaderID=%d", 
+	r.logger.Infof("File created successfully: ID=%d, Name=%s, UploaderID=%d",
 		createdFile.ID, createdFile.OriginalName, createdFile.UploaderID)
 	return &createdFile, nil
 }
@@ -137,6 +138,41 @@ func (r *FileRepository) GetByID(ctx context.Context, id int64) (*entities.File,
 	}
 
 	return r.convertToEntity(&dbFile)
+}
+
+// GetByStoragePaths retrieves file records by multiple storage paths
+func (r *FileRepository) GetByStoragePaths(ctx context.Context, storagePaths []string) ([]*entities.File, error) {
+	if len(storagePaths) == 0 {
+		return []*entities.File{}, nil
+	}
+
+	// Build query with IN clause
+	query := `
+		SELECT id, original_name, storage_name, storage_path, mime_type, file_type,
+		       size, status, uploader_id, entity_type, entity_id, description,
+		       tags, metadata, created_at, updated_at
+		FROM files
+		WHERE storage_path = ANY($1)
+		ORDER BY created_at DESC`
+
+	var dbFiles []fileDB
+	err := r.db.SelectContext(ctx, &dbFiles, query, pq.Array(storagePaths))
+	if err != nil {
+		r.logger.Errorf("Failed to get files by storage paths: %v", err)
+		return nil, fmt.Errorf("failed to get files by storage paths: %w", err)
+	}
+
+	files := make([]*entities.File, len(dbFiles))
+	for i, dbFile := range dbFiles {
+		file, err := r.convertToEntity(&dbFile)
+		if err != nil {
+			r.logger.Warnf("Failed to convert file %d: %v", dbFile.ID, err)
+			continue
+		}
+		files[i] = file
+	}
+
+	return files, nil
 }
 
 // Update updates an existing file record
@@ -648,18 +684,18 @@ func (r *FileRepository) GetFileStats(ctx context.Context, uploaderID *int64, en
 	}
 
 	var stats struct {
-		TotalFiles     int64   `db:"total_files"`
-		ActiveFiles    int64   `db:"active_files"`
-		DeletedFiles   int64   `db:"deleted_files"`
-		UploadingFiles int64   `db:"uploading_files"`
-		CorruptedFiles int64   `db:"corrupted_files"`
-		ImageFiles     int64   `db:"image_files"`
-		DocumentFiles  int64   `db:"document_files"`
-		VideoFiles     int64   `db:"video_files"`
-		AudioFiles     int64   `db:"audio_files"`
-		ArchiveFiles   int64   `db:"archive_files"`
-		OtherFiles     int64   `db:"other_files"`
-		TotalSize      *int64  `db:"total_size"`
+		TotalFiles     int64    `db:"total_files"`
+		ActiveFiles    int64    `db:"active_files"`
+		DeletedFiles   int64    `db:"deleted_files"`
+		UploadingFiles int64    `db:"uploading_files"`
+		CorruptedFiles int64    `db:"corrupted_files"`
+		ImageFiles     int64    `db:"image_files"`
+		DocumentFiles  int64    `db:"document_files"`
+		VideoFiles     int64    `db:"video_files"`
+		AudioFiles     int64    `db:"audio_files"`
+		ArchiveFiles   int64    `db:"archive_files"`
+		OtherFiles     int64    `db:"other_files"`
+		TotalSize      *int64   `db:"total_size"`
 		AverageSize    *float64 `db:"average_size"`
 	}
 

@@ -1,20 +1,24 @@
 package handlers
 
 import (
+	"fmt"
+	"mime/multipart"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
 	"github.com/Olzzhas/baimir-go/internal/usecases"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/gin-gonic/gin"
 )
 
 // RequestHandler handles request-related HTTP requests
 type RequestHandler struct {
 	requestUseCase *usecases.RequestUseCaseImpl
+	fileUseCase    usecases.FileUseCase
 	logger         *logger.Logger
 }
 
@@ -26,23 +30,32 @@ func NewRequestHandler(requestUseCase *usecases.RequestUseCaseImpl, logger *logg
 	}
 }
 
+// NewRequestHandlerWithFiles creates a new request handler with file support
+func NewRequestHandlerWithFiles(requestUseCase *usecases.RequestUseCaseImpl, fileUseCase usecases.FileUseCase, logger *logger.Logger) *RequestHandler {
+	return &RequestHandler{
+		requestUseCase: requestUseCase,
+		fileUseCase:    fileUseCase,
+		logger:         logger,
+	}
+}
+
 // RequestResponse represents request response
 type RequestResponse struct {
-	ID          int64                      `json:"id"`
-	CustomerID  int64                      `json:"customer_id"`
-	MachineID   int64                      `json:"machine_id"`
-	Title       string                     `json:"title"`
-	Description string                     `json:"description"`
-	Status      entities.RequestStatus     `json:"status"`
-	Priority    entities.RequestPriority   `json:"priority"`
-	Location    string                     `json:"location"`
-	Attachments []string                   `json:"attachments"`
-	Budget      *float64                   `json:"budget,omitempty"`
-	Deadline    *time.Time                 `json:"deadline,omitempty"`
-	CreatedAt   time.Time                  `json:"created_at"`
-	UpdatedAt   time.Time                  `json:"updated_at"`
-	Customer    *UserResponse              `json:"customer,omitempty"`
-	Machine     *MachineResponse           `json:"machine,omitempty"`
+	ID          int64                    `json:"id"`
+	CustomerID  int64                    `json:"customer_id"`
+	MachineID   int64                    `json:"machine_id"`
+	Title       string                   `json:"title"`
+	Description string                   `json:"description"`
+	Status      entities.RequestStatus   `json:"status"`
+	Priority    entities.RequestPriority `json:"priority"`
+	Location    string                   `json:"location"`
+	Attachments []string                 `json:"attachments"`
+	Budget      *float64                 `json:"budget,omitempty"`
+	Deadline    *time.Time               `json:"deadline,omitempty"`
+	CreatedAt   time.Time                `json:"created_at"`
+	UpdatedAt   time.Time                `json:"updated_at"`
+	Customer    *UserResponse            `json:"customer,omitempty"`
+	Machine     *MachineResponse         `json:"machine,omitempty"`
 }
 
 // RequestListResponse represents paginated request list response
@@ -118,6 +131,177 @@ func (h *RequestHandler) CreateRequest(c *gin.Context) {
 			UpdatedAt:   request.UpdatedAt,
 		},
 		"message": "Request created successfully",
+	})
+}
+
+// CreateRequestWithFiles handles POST /requests/with-files (multipart form)
+func (h *RequestHandler) CreateRequestWithFiles(c *gin.Context) {
+	// Parse multipart form
+	err := c.Request.ParseMultipartForm(100 << 20) // 100MB max
+	if err != nil {
+		h.logger.Warnf("Failed to parse multipart form: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Failed to parse form data: " + err.Error(),
+		})
+		return
+	}
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Only customers can create requests (or admins for testing)
+	if userRole != "customer" && userRole != "admin" {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "Only customers can create repair requests",
+		})
+		return
+	}
+
+	// Parse form fields
+	machineIDStr := c.PostForm("machine_id")
+	if machineIDStr == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "machine_id is required",
+		})
+		return
+	}
+
+	machineID, err := strconv.ParseInt(machineIDStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid machine_id",
+		})
+		return
+	}
+
+	title := strings.TrimSpace(c.PostForm("title"))
+	if title == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "title is required",
+		})
+		return
+	}
+
+	description := strings.TrimSpace(c.PostForm("description"))
+	if description == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "description is required",
+		})
+		return
+	}
+
+	priority := c.PostForm("priority")
+	if priority == "" {
+		priority = "medium" // default
+	}
+
+	location := strings.TrimSpace(c.PostForm("location"))
+	if location == "" {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "location is required",
+		})
+		return
+	}
+
+	// Parse optional fields
+	var budget *float64
+	if budgetStr := c.PostForm("budget"); budgetStr != "" {
+		if parsedBudget, err := strconv.ParseFloat(budgetStr, 64); err == nil {
+			budget = &parsedBudget
+		}
+	}
+
+	var deadline *time.Time
+	if deadlineStr := c.PostForm("deadline"); deadlineStr != "" {
+		if parsedDeadline, err := time.Parse(time.RFC3339, deadlineStr); err == nil {
+			deadline = &parsedDeadline
+		}
+	}
+
+	// Create request first
+	req := usecases.CreateRequestRequest{
+		CustomerID:  userID,
+		MachineID:   machineID,
+		Title:       title,
+		Description: description,
+		Priority:    entities.RequestPriority(priority),
+		Location:    location,
+		Budget:      budget,
+		Deadline:    deadline,
+	}
+
+	// Create request
+	createdRequest, err := h.requestUseCase.CreateRequest(c.Request.Context(), &req)
+	if err != nil {
+		h.logger.Errorf("Failed to create request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Failed to create request: " + err.Error(),
+		})
+		return
+	}
+
+	// Handle file uploads if any
+	var uploadedFiles []*entities.File
+	var attachmentPaths []string
+	form := c.Request.MultipartForm
+	if form != nil && form.File != nil {
+		files := form.File["files"]
+		for _, fileHeader := range files {
+			// Upload each file
+			file, err := h.uploadFileForRequest(c, fileHeader, createdRequest.ID, userID, userRole)
+			if err != nil {
+				h.logger.Warnf("Failed to upload file %s: %v", fileHeader.Filename, err)
+				// Continue with other files, don't fail the whole request
+				continue
+			}
+			uploadedFiles = append(uploadedFiles, file)
+			// Add file path to attachments
+			attachmentPaths = append(attachmentPaths, file.StoragePath)
+		}
+	}
+
+	// Update request with attachment paths if files were uploaded
+	if len(attachmentPaths) > 0 {
+		updateReq := &usecases.UpdateRequestRequest{
+			Attachments: attachmentPaths,
+		}
+		updatedRequest, err := h.requestUseCase.UpdateRequest(c.Request.Context(), createdRequest.ID, updateReq)
+		if err != nil {
+			h.logger.Warnf("Failed to update request with attachments: %v", err)
+			// Don't fail the whole request, just log the warning
+		} else {
+			createdRequest = updatedRequest
+		}
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"request": &RequestResponse{
+			ID:          createdRequest.ID,
+			CustomerID:  createdRequest.CustomerID,
+			MachineID:   createdRequest.MachineID,
+			Title:       createdRequest.Title,
+			Description: createdRequest.Description,
+			Status:      createdRequest.Status,
+			Priority:    createdRequest.Priority,
+			Location:    createdRequest.Location,
+			Attachments: createdRequest.Attachments,
+			Budget:      createdRequest.Budget,
+			Deadline:    createdRequest.Deadline,
+			CreatedAt:   createdRequest.CreatedAt,
+			UpdatedAt:   createdRequest.UpdatedAt,
+		},
+		"message":        "Request created successfully",
+		"uploaded_files": uploadedFiles,
+		"files_count":    len(uploadedFiles),
 	})
 }
 
@@ -512,4 +696,64 @@ func (h *RequestHandler) GetRequestsByStatus(c *gin.Context) {
 		"page_size": pageSize,
 		"count":     len(requestResponses),
 	})
+}
+
+// uploadFileForRequest uploads a file and associates it with a request
+func (h *RequestHandler) uploadFileForRequest(c *gin.Context, fileHeader *multipart.FileHeader, requestID int64, userID int64, userRole string) (*entities.File, error) {
+	if h.fileUseCase == nil {
+		return nil, fmt.Errorf("file upload not supported")
+	}
+
+	// Validate file type
+	allowedTypes := map[string]bool{
+		"image/jpeg":         true,
+		"image/png":          true,
+		"image/gif":          true,
+		"image/webp":         true,
+		"application/pdf":    true,
+		"application/msword": true,
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": true,
+		"application/vnd.ms-excel": true,
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": true,
+		"text/plain":      true,
+		"video/mp4":       true,
+		"video/avi":       true,
+		"video/quicktime": true,
+	}
+
+	// Open file to detect MIME type
+	file, err := fileHeader.Open()
+	if err != nil {
+		return nil, fmt.Errorf("failed to open file: %w", err)
+	}
+	defer file.Close()
+
+	// Read first 512 bytes to detect content type
+	buffer := make([]byte, 512)
+	_, err = file.Read(buffer)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read file: %w", err)
+	}
+
+	mimeType := http.DetectContentType(buffer)
+	if !allowedTypes[mimeType] {
+		return nil, fmt.Errorf("file type not allowed: %s", mimeType)
+	}
+
+	// Upload file
+	uploadedFile, err := h.fileUseCase.UploadFile(
+		c.Request.Context(),
+		fileHeader,
+		"request",
+		&requestID,
+		"Request attachment",
+		[]string{"request", "attachment"},
+		userID,
+		userRole,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upload file: %w", err)
+	}
+
+	return uploadedFile, nil
 }

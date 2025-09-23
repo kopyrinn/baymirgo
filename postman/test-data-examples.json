@@ -1,0 +1,184 @@
+{
+  "description": "Примеры тестовых данных для Baimir Platform API",
+  "users": {
+    "factory_owner": {
+      "email": "factory.owner@example.com",
+      "password": "SecurePass123!",
+      "full_name": "Иван Петров",
+      "phone": "+7-777-123-4567",
+      "role": "factory_owner",
+      "company_name": "Алматинский Машиностроительный Завод",
+      "location": "Алматы, Казахстан"
+    },
+    "engineer": {
+      "email": "engineer@example.com",
+      "password": "SecurePass123!",
+      "full_name": "Алексей Смирнов",
+      "phone": "+7-777-987-6543",
+      "role": "engineer",
+      "company_name": "ТехСервис КЗ",
+      "location": "Алматы, Казахстан",
+      "specialization": "CNC машины, промышленные роботы",
+      "experience_years": 8
+    }
+  },
+  "machines": {
+    "cnc_machine": {
+      "name": "CNC Фрезерный станок HAAS VF-2",
+      "type": "CNC",
+      "manufacturer": "HAAS Automation",
+      "model": "VF-2",
+      "serial_number": "1234567890",
+      "year_manufactured": 2022,
+      "location": "Цех №1, Участок А",
+      "specifications": {
+        "power": "20kW",
+        "weight": "3500kg",
+        "dimensions": "2.5x2.1x2.3m",
+        "spindle_speed": "8100 RPM",
+        "tool_capacity": "20 tools"
+      },
+      "purchase_date": "2022-03-15T00:00:00Z",
+      "purchase_price": 85000.00,
+      "warranty_expiry": "2025-03-15T00:00:00Z"
+    },
+    "industrial_robot": {
+      "name": "Промышленный робот KUKA KR 16-2",
+      "type": "Industrial Robot",
+      "manufacturer": "KUKA",
+      "model": "KR 16-2",
+      "serial_number": "KR16-2024-001",
+      "year_manufactured": 2024,
+      "location": "Цех №2, Линия сборки",
+      "specifications": {
+        "payload": "16kg",
+        "reach": "1611mm",
+        "repeatability": "±0.05mm",
+        "axes": "6"
+      },
+      "purchase_date": "2024-01-20T00:00:00Z",
+      "purchase_price": 45000.00,
+      "warranty_expiry": "2027-01-20T00:00:00Z"
+    }
+  },
+  "requests": {
+    "urgent_repair": {
+      "title": "Срочный ремонт шпинделя CNC станка",
+      "description": "Шпиндель издает необычные звуки и сильно вибрирует во время работы. Производство остановлено. Требуется немедленный ремонт.",
+      "priority": "high",
+      "urgency_level": "urgent",
+      "preferred_completion_date": "2024-09-25T00:00:00Z",
+      "budget_min": 10000.00,
+      "budget_max": 25000.00,
+      "location": "Цех №1, Участок А",
+      "contact_person": "Иван Петров",
+      "contact_phone": "+7-777-123-4567",
+      "additional_requirements": "Ремонт должен быть выполнен в выходные дни для минимизации простоя производства"
+    },
+    "preventive_maintenance": {
+      "title": "Плановое техническое обслуживание робота",
+      "description": "Плановое ТО промышленного робота согласно регламенту производителя. Замена масел, проверка калибровки, диагностика.",
+      "priority": "medium",
+      "urgency_level": "scheduled",
+      "preferred_completion_date": "2024-10-15T00:00:00Z",
+      "budget_min": 3000.00,
+      "budget_max": 8000.00,
+      "location": "Цех №2, Линия сборки",
+      "contact_person": "Сергей Иванов",
+      "contact_phone": "+7-777-111-2233",
+      "additional_requirements": "Использовать только оригинальные запчасти KUKA"
+    }
+  },
+  "offers": {
+    "spindle_repair_offer": {
+      "price": 18000.00,
+      "estimated_duration": 48,
+      "description": "Полный ремонт шпинделя включает: замену подшипников, балансировку, замену уплотнений. Использование оригинальных запчастей HAAS с гарантией 12 месяцев.",
+      "materials_cost": 12000.00,
+      "labor_cost": 6000.00,
+      "warranty_period": 365,
+      "start_date": "2024-09-23T08:00:00Z",
+      "completion_date": "2024-09-25T18:00:00Z",
+      "terms_conditions": "Условия оплаты: 50% предоплата, 50% по завершении работ. Гарантия 12 месяцев на все работы и запчасти."
+    },
+    "maintenance_offer": {
+      "price": 5500.00,
+      "estimated_duration": 8,
+      "description": "Плановое ТО робота KUKA: замена масел в редукторах, проверка и калибровка всех осей, диагностика системы управления, обновление ПО.",
+      "materials_cost": 2500.00,
+      "labor_cost": 3000.00,
+      "warranty_period": 180,
+      "start_date": "2024-10-14T09:00:00Z",
+      "completion_date": "2024-10-14T17:00:00Z",
+      "terms_conditions": "Оплата по факту выполнения работ. Гарантия 6 месяцев."
+    }
+  },
+  "messages": {
+    "question_about_timeline": {
+      "content": "Здравствуйте! Можете ли вы уточнить, возможно ли выполнить ремонт быстрее? У нас очень важный заказ на следующей неделе.",
+      "message_type": "text",
+      "priority": "high"
+    },
+    "technical_clarification": {
+      "content": "Для точной диагностики нужно провести дополнительные измерения. Можете предоставить доступ к станку в понедельник утром?",
+      "message_type": "text",
+      "priority": "normal"
+    }
+  },
+  "repair_history": {
+    "completed_spindle_repair": {
+      "repair_type": "corrective",
+      "description": "Выполнен полный ремонт шпинделя: заменены подшипники SKF, выполнена балансировка, заменены уплотнения. Проведена калибровка и тестирование.",
+      "parts_used": [
+        {
+          "name": "Подшипник шпинделя SKF",
+          "part_number": "SKF-7014-CD",
+          "quantity": 2,
+          "cost": 3500.00
+        },
+        {
+          "name": "Комплект уплотнений",
+          "part_number": "HAAS-SEAL-KIT-01",
+          "quantity": 1,
+          "cost": 1200.00
+        }
+      ],
+      "labor_hours": 12.5,
+      "labor_cost": 6250.00,
+      "total_cost": 10950.00,
+      "start_date": "2024-09-23T08:00:00Z",
+      "completion_date": "2024-09-24T16:30:00Z",
+      "technician_notes": "Ремонт выполнен успешно. Шпиндель протестирован на всех режимах работы. Вибрация в норме. Рекомендуется следующее ТО через 6 месяцев.",
+      "warranty_period": 365,
+      "next_maintenance_date": "2025-03-24T00:00:00Z"
+    }
+  },
+  "reports": {
+    "monthly_summary": {
+      "name": "Месячный отчет по ремонтам - Сентябрь 2024",
+      "description": "Сводный отчет по всем выполненным ремонтам за сентябрь 2024 года",
+      "report_type": "monthly_summary",
+      "parameters": {
+        "date_from": "2024-09-01T00:00:00Z",
+        "date_to": "2024-09-30T23:59:59Z",
+        "include_costs": true,
+        "include_downtime": true,
+        "group_by": "machine_type"
+      },
+      "format": "pdf"
+    },
+    "revenue_report": {
+      "name": "Отчет по доходам - Q3 2024",
+      "description": "Анализ доходов и прибыльности за третий квартал 2024 года",
+      "report_type": "revenue",
+      "parameters": {
+        "date_from": "2024-07-01T00:00:00Z",
+        "date_to": "2024-09-30T23:59:59Z",
+        "group_by": "month",
+        "include_projections": true,
+        "currency": "KZT"
+      },
+      "format": "excel"
+    }
+  }
+}

@@ -1,14 +1,16 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/internal/usecases"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/gin-gonic/gin"
 )
 
 // FileHandler handles file-related HTTP requests
@@ -513,6 +515,148 @@ func (h *FileHandler) GetFilesByEntity(c *gin.Context) {
 		Limit:  limit,
 		Offset: offset,
 	})
+}
+
+// GetFilesByPaths handles POST /files/by-paths
+func (h *FileHandler) GetFilesByPaths(c *gin.Context) {
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
+		return
+	}
+
+	userRole, exists := c.Get("user_role")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User role not found"})
+		return
+	}
+
+	// Parse request body
+	var req struct {
+		Paths []string `json:"paths" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.logger.Warnf("Invalid request body: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body: " + err.Error()})
+		return
+	}
+
+	if len(req.Paths) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "At least one file path is required"})
+		return
+	}
+
+	if len(req.Paths) > 50 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Maximum 50 file paths allowed"})
+		return
+	}
+
+	// Get files by storage paths
+	filesWithURLs, err := h.fileUseCase.GetFilesByStoragePaths(c.Request.Context(), req.Paths, userID.(int64), userRole.(string))
+	if err != nil {
+		if strings.Contains(err.Error(), "access denied") {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+			return
+		}
+		h.logger.Errorf("Failed to get files by paths: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get files by paths"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"files": filesWithURLs,
+		"count": len(filesWithURLs),
+	})
+}
+
+// ServeFileByPath handles GET /files/serve/:path
+func (h *FileHandler) ServeFileByPath(c *gin.Context) {
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
+		return
+	}
+
+	userRole, exists := c.Get("user_role")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User role not found"})
+		return
+	}
+
+	// Get the file path from URL parameter
+	encodedPath := c.Param("path")
+	h.logger.Infof("Raw path parameter: '%s'", encodedPath)
+
+	if encodedPath == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "File path is required"})
+		return
+	}
+
+	// Remove leading slash if present (wildcard paths include leading slash)
+	if strings.HasPrefix(encodedPath, "/") {
+		encodedPath = encodedPath[1:]
+	}
+
+	// URL decode the path
+	filePath, err := url.QueryUnescape(encodedPath)
+	if err != nil {
+		h.logger.Warnf("Invalid file path encoding: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid file path encoding"})
+		return
+	}
+
+	// Get file by storage path
+	filesWithURLs, err := h.fileUseCase.GetFilesByStoragePaths(c.Request.Context(), []string{filePath}, userID.(int64), userRole.(string))
+	if err != nil {
+		if strings.Contains(err.Error(), "access denied") {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get file"})
+		return
+	}
+
+	if len(filesWithURLs) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "File not found"})
+		return
+	}
+
+	fileWithURL := filesWithURLs[0]
+	file := fileWithURL.File
+
+	// Download file using existing method
+	fileReader, downloadedFile, err := h.fileUseCase.DownloadFile(c.Request.Context(), file.ID, userID.(int64), userRole.(string))
+	if err != nil {
+		if strings.Contains(err.Error(), "access denied") {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get file content"})
+		return
+	}
+	defer fileReader.Close()
+
+	// Set appropriate headers
+	c.Header("Content-Type", downloadedFile.MimeType)
+	c.Header("Content-Length", fmt.Sprintf("%d", downloadedFile.Size))
+	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", downloadedFile.OriginalName))
+
+	// Add cache headers for better performance
+	c.Header("Cache-Control", "public, max-age=3600") // Cache for 1 hour
+	c.Header("ETag", fmt.Sprintf("\"%d-%d\"", downloadedFile.ID, downloadedFile.UpdatedAt.Unix()))
+
+	// Check if client has cached version
+	if match := c.GetHeader("If-None-Match"); match != "" {
+		etag := fmt.Sprintf("\"%d-%d\"", downloadedFile.ID, downloadedFile.UpdatedAt.Unix())
+		if match == etag {
+			c.Status(http.StatusNotModified)
+			return
+		}
+	}
+
+	// Stream the file content using Gin's DataFromReader
+	c.DataFromReader(http.StatusOK, downloadedFile.Size, downloadedFile.MimeType, fileReader, nil)
 }
 
 // GetFileStats handles getting file statistics

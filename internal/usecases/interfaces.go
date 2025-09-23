@@ -69,10 +69,6 @@ type OfferUseCase interface {
 	GetOfferStats(ctx context.Context, engineerID *int64, userID int64, userRole string) (map[entities.OfferStatus]int64, error)
 }
 
-
-
-
-
 // FileUseCase defines the interface for file business logic
 type FileUseCase interface {
 	// File operations
@@ -90,6 +86,7 @@ type FileUseCase interface {
 	GetFilesByEntity(ctx context.Context, entityType string, entityID int64, userID int64, userRole string, limit, offset int64) ([]*entities.File, error)
 	GetFilesByUploader(ctx context.Context, uploaderID int64, userID int64, userRole string, limit, offset int64) ([]*entities.File, error)
 	GetFilesByTags(ctx context.Context, tags []string, userID int64, userRole string, limit, offset int64) ([]*entities.File, error)
+	GetFilesByStoragePaths(ctx context.Context, storagePaths []string, userID int64, userRole string) ([]*entities.FileWithURL, error)
 
 	// Status operations
 	UpdateFileStatus(ctx context.Context, id int64, status entities.FileStatus, userID int64, userRole string) error
@@ -183,5 +180,3 @@ type ReportUseCase interface {
 	CreateRevenueReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
 	CreatePerformanceReport(ctx context.Context, dateFrom, dateTo *time.Time, format entities.ReportFormat, userID int64, userRole string) (*entities.Report, error)
 }
-
-

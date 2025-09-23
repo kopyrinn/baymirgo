@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/config"
 	"github.com/Olzzhas/baimir-go/internal/handlers"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
@@ -20,6 +19,7 @@ import (
 	"github.com/Olzzhas/baimir-go/pkg/auth"
 	"github.com/Olzzhas/baimir-go/pkg/database"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -72,12 +72,9 @@ func main() {
 	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, appLogger)
 	repairHistoryUseCase := usecases.NewRepairHistoryUseCase(repairHistoryRepository, requestRepository, machineRepository, userRepository, appLogger)
 
-	// Initialize handlers
+	// Initialize handlers (without file support first)
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
 	userHandler := handlers.NewUserHandler(userUseCase, appLogger)
-	machineHandler := handlers.NewMachineHandler(machineUseCase, appLogger)
-	requestHandler := handlers.NewRequestHandler(requestUseCase, appLogger)
-	offerHandler := handlers.NewOfferHandler(offerUseCase, appLogger)
 	messageHandler := handlers.NewMessageHandler(messageUseCase, appLogger)
 	repairHistoryHandler := handlers.NewRepairHistoryHandler(repairHistoryUseCase, appLogger)
 
@@ -95,12 +92,15 @@ func main() {
 		os.Exit(1)
 	}
 
-
-
 	// Initialize file components
 	fileRepository := postgres.NewFileRepository(pgDB.DB, appLogger)
 	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, minioStorage, appLogger)
 	fileHandler := handlers.NewFileHandler(fileUseCase, appLogger)
+
+	// Initialize handlers with file support
+	requestHandler := handlers.NewRequestHandlerWithFiles(requestUseCase, fileUseCase, appLogger)
+	offerHandler := handlers.NewOfferHandler(offerUseCase, fileUseCase, appLogger)
+	machineHandler := handlers.NewMachineHandler(machineUseCase, fileUseCase, appLogger)
 
 	// Initialize notification components
 	notificationRepository := postgres.NewNotificationRepository(pgDB.DB, appLogger)
@@ -208,6 +208,7 @@ func main() {
 			machines := protected.Group("/machines")
 			{
 				machines.POST("", machineHandler.CreateMachine)
+				machines.POST("/with-files", machineHandler.CreateMachineWithFiles)
 				machines.GET("", machineHandler.ListMachines)
 				machines.GET("/search", machineHandler.SearchMachines)
 				machines.GET("/:id", machineHandler.GetMachine)
@@ -221,6 +222,7 @@ func main() {
 			requests := protected.Group("/requests")
 			{
 				requests.POST("", requestHandler.CreateRequest)
+				requests.POST("/with-files", requestHandler.CreateRequestWithFiles) // New endpoint for file uploads
 				requests.GET("", requestHandler.ListRequests)
 				requests.GET("/status/:status", requestHandler.GetRequestsByStatus)
 				requests.GET("/:id", requestHandler.GetRequest)
@@ -238,7 +240,9 @@ func main() {
 			offers := protected.Group("/offers")
 			{
 				offers.POST("", offerHandler.CreateOffer)
+				offers.POST("/with-files", offerHandler.CreateOfferWithFiles)
 				offers.GET("", offerHandler.ListOffers)
+				offers.GET("/my", offerHandler.GetMyOffers) // Get current engineer's offers
 				offers.GET("/stats", offerHandler.GetOfferStats)
 				offers.GET("/:id", offerHandler.GetOffer)
 				offers.PUT("/:id", offerHandler.UpdateOffer)
@@ -246,6 +250,12 @@ func main() {
 				offers.POST("/:id/accept", offerHandler.AcceptOffer)
 				offers.POST("/:id/reject", offerHandler.RejectOffer)
 				offers.POST("/:id/withdraw", offerHandler.WithdrawOffer)
+			}
+
+			// Engineer-specific offer routes
+			engineers := protected.Group("/engineers")
+			{
+				engineers.GET("/:id/offers", offerHandler.GetOffersByEngineer)
 			}
 
 			// Message routes
@@ -284,6 +294,7 @@ func main() {
 		files := protected.Group("/files")
 		{
 			files.POST("", fileHandler.UploadFile)
+			files.POST("/by-paths", fileHandler.GetFilesByPaths)
 			files.GET("", fileHandler.ListFiles)
 			files.GET("/stats", fileHandler.GetFileStats)
 			files.GET("/usage", fileHandler.GetStorageUsage)
@@ -294,6 +305,9 @@ func main() {
 			files.GET("/:id/url", fileHandler.GetFileURL)
 			files.PUT("/:id/status", fileHandler.UpdateFileStatus)
 		}
+
+		// Direct file serving route (separate to avoid conflicts)
+		protected.GET("/files/serve/*path", fileHandler.ServeFileByPath)
 
 		// Entity-specific file routes
 		entities := protected.Group("/entities")

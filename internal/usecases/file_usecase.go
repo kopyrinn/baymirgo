@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/google/uuid"
 )
 
 // FileStorage defines the interface for file storage operations
@@ -22,14 +22,12 @@ type FileStorage interface {
 	Exists(ctx context.Context, filename string) (bool, error)
 }
 
-
-
 // FileUseCaseImpl implements FileUseCase
 type FileUseCaseImpl struct {
-	fileRepo    entities.FileRepository
-	userRepo    entities.UserRepository
-	storage     FileStorage
-	logger      *logger.Logger
+	fileRepo entities.FileRepository
+	userRepo entities.UserRepository
+	storage  FileStorage
+	logger   *logger.Logger
 }
 
 // NewFileUseCase creates a new file use case
@@ -48,12 +46,12 @@ func (uc *FileUseCaseImpl) canAccessFile(file *entities.File, userID int64, user
 	if userRole == "admin" {
 		return true
 	}
-	
+
 	// Users can access their own uploaded files
 	if file.UploaderID == userID {
 		return true
 	}
-	
+
 	// For entity-related files, check if user has access to the entity
 	// This is a simplified check - in a real system, you'd check entity-specific permissions
 	switch file.EntityType {
@@ -78,7 +76,7 @@ func (uc *FileUseCaseImpl) canUploadFile(entityType string, entityID *int64, use
 	if userRole == "admin" {
 		return true
 	}
-	
+
 	switch entityType {
 	case "user":
 		// Users can upload files to their own profile
@@ -108,7 +106,7 @@ func (uc *FileUseCaseImpl) generateStoragePath(entityType string, entityID *int6
 	year := now.Format("2006")
 	month := now.Format("01")
 	day := now.Format("02")
-	
+
 	if entityID != nil {
 		return fmt.Sprintf("%s/%s/%s/%s/%d", entityType, year, month, day, *entityID)
 	}
@@ -121,35 +119,35 @@ func (uc *FileUseCaseImpl) UploadFile(ctx context.Context, fileHeader *multipart
 	if !uc.canUploadFile(entityType, entityID, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot upload files for this entity")
 	}
-	
+
 	// Validate file size
 	if fileHeader.Size > 100*1024*1024 { // 100MB limit
 		return nil, fmt.Errorf("file size exceeds 100MB limit")
 	}
-	
+
 	if fileHeader.Size <= 0 {
 		return nil, fmt.Errorf("file is empty")
 	}
-	
+
 	// Open the uploaded file
 	src, err := fileHeader.Open()
 	if err != nil {
 		return nil, fmt.Errorf("failed to open uploaded file: %w", err)
 	}
 	defer src.Close()
-	
+
 	// Generate storage name and path
 	storageName := uc.generateStorageName(fileHeader.Filename)
 	storagePath := uc.generateStoragePath(entityType, entityID)
 	fullStoragePath := fmt.Sprintf("%s/%s", storagePath, storageName)
-	
+
 	// Determine mime type and file type
 	mimeType := entities.GetMimeTypeFromExtension(fileHeader.Filename)
 	if fileHeader.Header.Get("Content-Type") != "" {
 		mimeType = fileHeader.Header.Get("Content-Type")
 	}
 	fileType := entities.DetermineFileType(mimeType)
-	
+
 	// Create file entity
 	file := &entities.File{
 		OriginalName: fileHeader.Filename,
@@ -168,18 +166,18 @@ func (uc *FileUseCaseImpl) UploadFile(ctx context.Context, fileHeader *multipart
 		CreatedAt:    time.Now(),
 		UpdatedAt:    time.Now(),
 	}
-	
+
 	// Validate file entity
 	if err := file.Validate(); err != nil {
 		return nil, fmt.Errorf("file validation failed: %w", err)
 	}
-	
+
 	// Upload file to storage
 	_, err = uc.storage.Upload(ctx, src, fullStoragePath, mimeType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upload file to storage: %w", err)
 	}
-	
+
 	// Save file record to database
 	createdFile, err := uc.fileRepo.Create(ctx, file)
 	if err != nil {
@@ -187,7 +185,7 @@ func (uc *FileUseCaseImpl) UploadFile(ctx context.Context, fileHeader *multipart
 		_ = uc.storage.Delete(ctx, fullStoragePath)
 		return nil, fmt.Errorf("failed to save file record: %w", err)
 	}
-	
+
 	// Update status to active
 	err = uc.fileRepo.UpdateStatus(ctx, createdFile.ID, entities.FileStatusActive)
 	if err != nil {
@@ -195,10 +193,10 @@ func (uc *FileUseCaseImpl) UploadFile(ctx context.Context, fileHeader *multipart
 	} else {
 		createdFile.Status = entities.FileStatusActive
 	}
-	
-	uc.logger.Infof("File uploaded successfully: ID=%d, Name=%s, Size=%d, UploaderID=%d", 
+
+	uc.logger.Infof("File uploaded successfully: ID=%d, Name=%s, Size=%d, UploaderID=%d",
 		createdFile.ID, createdFile.OriginalName, createdFile.Size, createdFile.UploaderID)
-	
+
 	return createdFile, nil
 }
 
@@ -426,6 +424,53 @@ func (uc *FileUseCaseImpl) GetFilesByTags(ctx context.Context, tags []string, us
 	}
 
 	return accessibleFiles, nil
+}
+
+// GetFilesByStoragePaths retrieves files by their storage paths and returns them with URLs
+func (uc *FileUseCaseImpl) GetFilesByStoragePaths(ctx context.Context, storagePaths []string, userID int64, userRole string) ([]*entities.FileWithURL, error) {
+	if len(storagePaths) == 0 {
+		return []*entities.FileWithURL{}, nil
+	}
+
+	// Get files from repository
+	files, err := uc.fileRepo.GetByStoragePaths(ctx, storagePaths)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get files by storage paths: %w", err)
+	}
+
+	// Filter files based on access permissions and generate URLs
+	result := make([]*entities.FileWithURL, 0, len(files))
+	for _, file := range files {
+		if file == nil {
+			continue
+		}
+
+		// Check permissions
+		if !uc.canAccessFile(file, userID, userRole) {
+			uc.logger.Warnf("User %d does not have access to file %d", userID, file.ID)
+			continue
+		}
+
+		// Check if file is active
+		if !file.IsActive() {
+			uc.logger.Warnf("File %d is not active, skipping", file.ID)
+			continue
+		}
+
+		// Generate URL for the file
+		url, err := uc.storage.GetURL(ctx, file.StoragePath)
+		if err != nil {
+			uc.logger.Warnf("Failed to generate URL for file %d: %v", file.ID, err)
+			continue
+		}
+
+		result = append(result, &entities.FileWithURL{
+			File: file,
+			URL:  url,
+		})
+	}
+
+	return result, nil
 }
 
 // UpdateFileStatus updates the status of a file
