@@ -33,6 +33,7 @@ func NewMachineHandler(machineUseCase *usecases.MachineUseCaseImpl, fileUseCase 
 // MachineResponse represents machine response
 type MachineResponse struct {
 	ID           int64     `json:"id"`
+	OwnerID      int64     `json:"owner_id"`
 	Manufacturer string    `json:"manufacturer"`
 	Country      string    `json:"country"`
 	Model        string    `json:"model"`
@@ -56,6 +57,19 @@ type MachineListResponse struct {
 
 // CreateMachine handles POST /machines
 func (h *MachineHandler) CreateMachine(c *gin.Context) {
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Only customers and admins can create machines
+	if userRole != "customer" && userRole != "admin" {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "Only customers and administrators can create machines",
+		})
+		return
+	}
+
 	var req usecases.CreateMachineRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		h.logger.Warnf("Invalid create machine request: %v", err)
@@ -64,6 +78,11 @@ func (h *MachineHandler) CreateMachine(c *gin.Context) {
 			Error:   "Invalid request data: " + err.Error(),
 		})
 		return
+	}
+
+	// Set owner ID from authenticated user (unless admin)
+	if userRole == "customer" {
+		req.OwnerID = userID
 	}
 
 	// Create machine
@@ -108,6 +127,29 @@ func (h *MachineHandler) GetMachine(c *gin.Context) {
 		return
 	}
 
+	// Get user from context for access control
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Check if user can access this machine
+	canAccess, err := h.machineUseCase.CanUserAccessMachine(c.Request.Context(), machineID, userID, userRole)
+	if err != nil {
+		h.logger.Errorf("Failed to check machine access %d: %v", machineID, err)
+		c.JSON(http.StatusInternalServerError, Response{
+			Success: false,
+			Error:   "Failed to check access",
+		})
+		return
+	}
+
+	if !canAccess {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "You don't have permission to access this machine",
+		})
+		return
+	}
+
 	// Get machine
 	machine, err := h.machineUseCase.GetMachineByID(c.Request.Context(), machineID)
 	if err != nil {
@@ -123,6 +165,7 @@ func (h *MachineHandler) GetMachine(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"machine": &MachineResponse{
 			ID:           machine.ID,
+			OwnerID:      machine.OwnerID,
 			Manufacturer: machine.Manufacturer,
 			Country:      machine.Country,
 			Model:        machine.Model,
@@ -285,11 +328,11 @@ func (h *MachineHandler) CreateMachineWithFiles(c *gin.Context) {
 	userID, _ := middleware.GetCurrentUserID(c)
 	userRole, _ := middleware.GetCurrentUserRole(c)
 
-	// Only admins and engineers can create machines
-	if userRole != "admin" && userRole != "engineer" {
+	// Only customers and admins can create machines
+	if userRole != "customer" && userRole != "admin" {
 		c.JSON(http.StatusForbidden, Response{
 			Success: false,
-			Error:   "Only administrators and engineers can create machines",
+			Error:   "Only customers and administrators can create machines",
 		})
 		return
 	}
@@ -365,6 +408,7 @@ func (h *MachineHandler) CreateMachineWithFiles(c *gin.Context) {
 
 	// Create machine request
 	req := &usecases.CreateMachineRequest{
+		OwnerID:      userID, // Set owner to current user (customer or admin)
 		Manufacturer: manufacturer,
 		Country:      country,
 		Model:        model,
@@ -372,6 +416,15 @@ func (h *MachineHandler) CreateMachineWithFiles(c *gin.Context) {
 		Description:  description,
 		SerialNumber: serialNumber,
 		Attachments:  []string{}, // Will be updated after file uploads
+	}
+
+	// If admin, allow setting different owner via form parameter
+	if userRole == "admin" {
+		if ownerIDStr := c.PostForm("owner_id"); ownerIDStr != "" {
+			if ownerID, err := strconv.ParseInt(ownerIDStr, 10, 64); err == nil {
+				req.OwnerID = ownerID
+			}
+		}
 	}
 
 	// Create machine first
@@ -555,8 +608,12 @@ func (h *MachineHandler) ListMachines(c *gin.Context) {
 		Offset:       int64((page - 1) * pageSize),
 	}
 
-	// Get machines
-	machines, total, err := h.machineUseCase.ListMachines(c.Request.Context(), filter)
+	// Get user from context for role-based filtering
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Get machines with role-based filtering
+	machines, total, err := h.machineUseCase.ListMachinesWithRoleFilter(c.Request.Context(), filter, userID, userRole)
 	if err != nil {
 		h.logger.Errorf("Failed to list machines: %v", err)
 		c.JSON(http.StatusInternalServerError, Response{
@@ -571,6 +628,7 @@ func (h *MachineHandler) ListMachines(c *gin.Context) {
 	for i, machine := range machines {
 		machineResponses[i] = &MachineResponse{
 			ID:           machine.ID,
+			OwnerID:      machine.OwnerID,
 			Manufacturer: machine.Manufacturer,
 			Country:      machine.Country,
 			Model:        machine.Model,

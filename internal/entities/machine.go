@@ -10,6 +10,7 @@ import (
 // Machine represents a machine/equipment in the system
 type Machine struct {
 	ID           int64     `json:"id" db:"id"`
+	OwnerID      int64     `json:"owner_id" db:"owner_id"`
 	Manufacturer string    `json:"manufacturer" db:"manufacturer"`
 	Country      string    `json:"country" db:"country"`
 	Model        string    `json:"model" db:"model"`
@@ -20,6 +21,9 @@ type Machine struct {
 	Archived     bool      `json:"archived" db:"archived"`
 	CreatedAt    time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at" db:"updated_at"`
+
+	// Related entities (populated by joins)
+	Owner *User `json:"owner,omitempty" db:"-"`
 }
 
 // IsArchived checks if machine is archived
@@ -41,6 +45,10 @@ func (m *Machine) Restore() {
 
 // Validate validates machine data
 func (m *Machine) Validate() error {
+	if m.OwnerID <= 0 {
+		return errors.New("owner ID is required")
+	}
+
 	if strings.TrimSpace(m.Manufacturer) == "" {
 		return errors.New("manufacturer is required")
 	}
@@ -82,13 +90,14 @@ func (m *Machine) Validate() error {
 
 // MachineFilter represents filtering options for machine queries
 type MachineFilter struct {
+	OwnerID      *int64 `json:"owner_id,omitempty"`
 	Manufacturer string `json:"manufacturer,omitempty"`
 	Country      string `json:"country,omitempty"`
 	Model        string `json:"model,omitempty"`
 	Year         int    `json:"year,omitempty"`
 	YearFrom     int    `json:"year_from,omitempty"`
 	YearTo       int    `json:"year_to,omitempty"`
-	Search       string `json:"search,omitempty"` // Full-text search
+	Search       string `json:"search,omitempty"`   // Full-text search
 	Archived     *bool  `json:"archived,omitempty"` // nil = all, true = archived only, false = active only
 	Limit        int64  `json:"limit,omitempty"`
 	Offset       int64  `json:"offset,omitempty"`
@@ -106,4 +115,8 @@ type MachineRepository interface {
 	List(ctx context.Context, filter MachineFilter) ([]*Machine, error)
 	Count(ctx context.Context, filter MachineFilter) (int64, error)
 	Search(ctx context.Context, query string, limit, offset int64) ([]*Machine, error)
+
+	// Owner-specific operations
+	GetByOwnerID(ctx context.Context, ownerID int64, limit, offset int64) ([]*Machine, error)
+	CountByOwnerID(ctx context.Context, ownerID int64) (int64, error)
 }

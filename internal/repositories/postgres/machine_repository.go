@@ -8,14 +8,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/jmoiron/sqlx"
 )
 
 // machineDB represents machine data structure for database operations
 type machineDB struct {
 	ID           int64  `db:"id"`
+	OwnerID      int64  `db:"owner_id"`
 	Manufacturer string `db:"manufacturer"`
 	Country      string `db:"country"`
 	Model        string `db:"model"`
@@ -58,6 +59,7 @@ func (r *MachineRepository) convertToEntity(dbMachine *machineDB) (*entities.Mac
 
 	return &entities.Machine{
 		ID:           dbMachine.ID,
+		OwnerID:      dbMachine.OwnerID,
 		Manufacturer: dbMachine.Manufacturer,
 		Country:      dbMachine.Country,
 		Model:        dbMachine.Model,
@@ -74,8 +76,8 @@ func (r *MachineRepository) convertToEntity(dbMachine *machineDB) (*entities.Mac
 // Create creates a new machine
 func (r *MachineRepository) Create(ctx context.Context, machine *entities.Machine) (*entities.Machine, error) {
 	query := `
-		INSERT INTO machines (manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO machines (owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id, created_at, updated_at`
 
 	var createdMachine entities.Machine = *machine
@@ -88,7 +90,7 @@ func (r *MachineRepository) Create(ctx context.Context, machine *entities.Machin
 	}
 
 	err = r.db.QueryRowContext(ctx, query,
-		machine.Manufacturer, machine.Country, machine.Model, machine.Year,
+		machine.OwnerID, machine.Manufacturer, machine.Country, machine.Model, machine.Year,
 		machine.Description, machine.SerialNumber, string(attachmentsJSON),
 		machine.Archived, machine.CreatedAt, machine.UpdatedAt,
 	).Scan(&createdMachine.ID, &createdMachine.CreatedAt, &createdMachine.UpdatedAt)
@@ -98,15 +100,15 @@ func (r *MachineRepository) Create(ctx context.Context, machine *entities.Machin
 		return nil, fmt.Errorf("failed to create machine: %w", err)
 	}
 
-	r.logger.Infof("Machine created successfully: ID=%d, Model=%s %s", 
-		createdMachine.ID, createdMachine.Manufacturer, createdMachine.Model)
+	r.logger.Infof("Machine created successfully: ID=%d, Owner=%d, Model=%s %s",
+		createdMachine.ID, createdMachine.OwnerID, createdMachine.Manufacturer, createdMachine.Model)
 	return &createdMachine, nil
 }
 
 // GetByID retrieves a machine by ID
 func (r *MachineRepository) GetByID(ctx context.Context, id int64) (*entities.Machine, error) {
 	query := `
-		SELECT id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
 		FROM machines
 		WHERE id = $1`
 
@@ -126,7 +128,7 @@ func (r *MachineRepository) GetByID(ctx context.Context, id int64) (*entities.Ma
 // GetBySerialNumber retrieves a machine by serial number
 func (r *MachineRepository) GetBySerialNumber(ctx context.Context, serialNumber string) (*entities.Machine, error) {
 	query := `
-		SELECT id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
 		FROM machines
 		WHERE serial_number = $1`
 
@@ -146,9 +148,9 @@ func (r *MachineRepository) GetBySerialNumber(ctx context.Context, serialNumber 
 // Update updates an existing machine
 func (r *MachineRepository) Update(ctx context.Context, machine *entities.Machine) (*entities.Machine, error) {
 	query := `
-		UPDATE machines 
-		SET manufacturer = $2, country = $3, model = $4, year = $5, description = $6, 
-		    serial_number = $7, attachments = $8, archived = $9, updated_at = $10
+		UPDATE machines
+		SET owner_id = $2, manufacturer = $3, country = $4, model = $5, year = $6, description = $7,
+		    serial_number = $8, attachments = $9, archived = $10, updated_at = $11
 		WHERE id = $1
 		RETURNING created_at, updated_at`
 
@@ -160,7 +162,7 @@ func (r *MachineRepository) Update(ctx context.Context, machine *entities.Machin
 	}
 
 	err = r.db.QueryRowContext(ctx, query,
-		machine.ID, machine.Manufacturer, machine.Country, machine.Model, machine.Year,
+		machine.ID, machine.OwnerID, machine.Manufacturer, machine.Country, machine.Model, machine.Year,
 		machine.Description, machine.SerialNumber, string(attachmentsJSON),
 		machine.Archived, machine.UpdatedAt,
 	).Scan(&machine.CreatedAt, &machine.UpdatedAt)
@@ -249,14 +251,19 @@ func (r *MachineRepository) Restore(ctx context.Context, id int64) error {
 // List retrieves machines with pagination and filtering
 func (r *MachineRepository) List(ctx context.Context, filter entities.MachineFilter) ([]*entities.Machine, error) {
 	query := `
-		SELECT id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
-		FROM machines 
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		FROM machines
 		WHERE 1=1`
-	
+
 	args := []interface{}{}
 	argIndex := 1
 
 	// Add filters
+	if filter.OwnerID != nil {
+		query += fmt.Sprintf(" AND owner_id = $%d", argIndex)
+		args = append(args, *filter.OwnerID)
+		argIndex++
+	}
 	if filter.Manufacturer != "" {
 		query += fmt.Sprintf(" AND manufacturer ILIKE $%d", argIndex)
 		args = append(args, "%"+filter.Manufacturer+"%")
@@ -294,7 +301,7 @@ func (r *MachineRepository) List(ctx context.Context, filter entities.MachineFil
 	}
 
 	if filter.Search != "" {
-		query += fmt.Sprintf(" AND (manufacturer ILIKE $%d OR model ILIKE $%d OR description ILIKE $%d OR serial_number ILIKE $%d)", 
+		query += fmt.Sprintf(" AND (manufacturer ILIKE $%d OR model ILIKE $%d OR description ILIKE $%d OR serial_number ILIKE $%d)",
 			argIndex, argIndex, argIndex, argIndex)
 		searchTerm := "%" + filter.Search + "%"
 		args = append(args, searchTerm)
@@ -352,6 +359,12 @@ func (r *MachineRepository) Count(ctx context.Context, filter entities.MachineFi
 	argIndex := 1
 
 	// Add filters (same as in List method)
+	if filter.OwnerID != nil {
+		query += fmt.Sprintf(" AND owner_id = $%d", argIndex)
+		args = append(args, *filter.OwnerID)
+		argIndex++
+	}
+
 	if filter.Manufacturer != "" {
 		query += fmt.Sprintf(" AND manufacturer ILIKE $%d", argIndex)
 		args = append(args, "%"+filter.Manufacturer+"%")
@@ -457,4 +470,49 @@ func (r *MachineRepository) Search(ctx context.Context, query string, limit, off
 
 	r.logger.Infof("Search completed: query='%s', found=%d results", query, len(machines))
 	return machines, nil
+}
+
+// GetByOwnerID retrieves machines by owner ID with pagination
+func (r *MachineRepository) GetByOwnerID(ctx context.Context, ownerID int64, limit, offset int64) ([]*entities.Machine, error) {
+	query := `
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		FROM machines
+		WHERE owner_id = $1 AND archived = false
+		ORDER BY created_at DESC
+		LIMIT $2 OFFSET $3`
+
+	var dbMachines []*machineDB
+	err := r.db.SelectContext(ctx, &dbMachines, query, ownerID, limit, offset)
+	if err != nil {
+		r.logger.Errorf("Failed to get machines by owner ID %d: %v", ownerID, err)
+		return nil, fmt.Errorf("failed to get machines by owner ID: %w", err)
+	}
+
+	// Convert to entities
+	machines := make([]*entities.Machine, len(dbMachines))
+	for i, dbMachine := range dbMachines {
+		machine, err := r.convertToEntity(dbMachine)
+		if err != nil {
+			r.logger.Errorf("Failed to convert machine %d: %v", dbMachine.ID, err)
+			continue
+		}
+		machines[i] = machine
+	}
+
+	r.logger.Infof("Retrieved %d machines for owner %d", len(machines), ownerID)
+	return machines, nil
+}
+
+// CountByOwnerID returns total number of machines for a specific owner
+func (r *MachineRepository) CountByOwnerID(ctx context.Context, ownerID int64) (int64, error) {
+	query := `SELECT COUNT(*) FROM machines WHERE owner_id = $1 AND archived = false`
+
+	var count int64
+	err := r.db.GetContext(ctx, &count, query, ownerID)
+	if err != nil {
+		r.logger.Errorf("Failed to count machines by owner ID %d: %v", ownerID, err)
+		return 0, fmt.Errorf("failed to count machines by owner ID: %w", err)
+	}
+
+	return count, nil
 }

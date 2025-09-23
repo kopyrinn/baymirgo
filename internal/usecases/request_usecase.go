@@ -12,15 +12,15 @@ import (
 
 // CreateRequestRequest represents request to create a repair request
 type CreateRequestRequest struct {
-	CustomerID  int64                      `json:"customer_id" validate:"required"`
-	MachineID   int64                      `json:"machine_id" validate:"required"`
-	Title       string                     `json:"title" validate:"required,min=5,max=200"`
-	Description string                     `json:"description" validate:"required,min=10,max=2000"`
-	Priority    entities.RequestPriority   `json:"priority" validate:"required"`
-	Location    string                     `json:"location" validate:"required,min=5,max=500"`
-	Attachments []string                   `json:"attachments,omitempty"`
-	Budget      *float64                   `json:"budget,omitempty" validate:"omitempty,gte=0"`
-	Deadline    *time.Time                 `json:"deadline,omitempty"`
+	CustomerID  int64                    `json:"customer_id" validate:"required"`
+	MachineID   int64                    `json:"machine_id" validate:"required"`
+	Title       string                   `json:"title" validate:"required,min=5,max=200"`
+	Description string                   `json:"description" validate:"required,min=10,max=2000"`
+	Priority    entities.RequestPriority `json:"priority" validate:"required"`
+	Location    string                   `json:"location" validate:"required,min=5,max=500"`
+	Attachments []string                 `json:"attachments,omitempty"`
+	Budget      *float64                 `json:"budget,omitempty" validate:"omitempty,gte=0"`
+	Deadline    *time.Time               `json:"deadline,omitempty"`
 }
 
 // Validate validates create request request
@@ -63,13 +63,13 @@ func (r *CreateRequestRequest) Validate() error {
 
 // UpdateRequestRequest represents request to update a repair request
 type UpdateRequestRequest struct {
-	Title       string                     `json:"title,omitempty" validate:"omitempty,min=5,max=200"`
-	Description string                     `json:"description,omitempty" validate:"omitempty,min=10,max=2000"`
-	Priority    *entities.RequestPriority  `json:"priority,omitempty"`
-	Location    string                     `json:"location,omitempty" validate:"omitempty,min=5,max=500"`
-	Attachments []string                   `json:"attachments,omitempty"`
-	Budget      *float64                   `json:"budget,omitempty" validate:"omitempty,gte=0"`
-	Deadline    *time.Time                 `json:"deadline,omitempty"`
+	Title       string                    `json:"title,omitempty" validate:"omitempty,min=5,max=200"`
+	Description string                    `json:"description,omitempty" validate:"omitempty,min=10,max=2000"`
+	Priority    *entities.RequestPriority `json:"priority,omitempty"`
+	Location    string                    `json:"location,omitempty" validate:"omitempty,min=5,max=500"`
+	Attachments []string                  `json:"attachments,omitempty"`
+	Budget      *float64                  `json:"budget,omitempty" validate:"omitempty,gte=0"`
+	Deadline    *time.Time                `json:"deadline,omitempty"`
 }
 
 // Validate validates update request request
@@ -149,6 +149,11 @@ func (uc *RequestUseCaseImpl) CreateRequest(ctx context.Context, req *CreateRequ
 		return nil, fmt.Errorf("cannot create request for archived machine")
 	}
 
+	// Verify customer owns the machine (unless admin)
+	if customer.Role == "customer" && machine.OwnerID != req.CustomerID {
+		return nil, fmt.Errorf("you can only create requests for your own machines")
+	}
+
 	// Create request entity
 	request := &entities.Request{
 		CustomerID:  req.CustomerID,
@@ -176,7 +181,7 @@ func (uc *RequestUseCaseImpl) CreateRequest(ctx context.Context, req *CreateRequ
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
-	uc.logger.Infof("Request created successfully: ID=%d, Title=%s, Customer=%d", 
+	uc.logger.Infof("Request created successfully: ID=%d, Title=%s, Customer=%d",
 		createdRequest.ID, createdRequest.Title, createdRequest.CustomerID)
 
 	return createdRequest, nil

@@ -66,7 +66,7 @@ func main() {
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
-	machineUseCase := usecases.NewMachineUseCase(machineRepository, appLogger)
+	machineUseCase := usecases.NewMachineUseCase(machineRepository, userRepository, appLogger)
 	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, appLogger)
 	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, appLogger)
 	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, appLogger)
@@ -94,11 +94,11 @@ func main() {
 
 	// Initialize file components
 	fileRepository := postgres.NewFileRepository(pgDB.DB, appLogger)
-	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, minioStorage, appLogger)
+	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, machineRepository, requestRepository, offerRepository, minioStorage, appLogger)
 	fileHandler := handlers.NewFileHandler(fileUseCase, appLogger)
 
 	// Initialize handlers with file support
-	requestHandler := handlers.NewRequestHandlerWithFiles(requestUseCase, fileUseCase, appLogger)
+	requestHandler := handlers.NewRequestHandlerWithFiles(requestUseCase, machineUseCase, fileUseCase, appLogger)
 	offerHandler := handlers.NewOfferHandler(offerUseCase, fileUseCase, appLogger)
 	machineHandler := handlers.NewMachineHandler(machineUseCase, fileUseCase, appLogger)
 

@@ -18,22 +18,25 @@ import (
 // RequestHandler handles request-related HTTP requests
 type RequestHandler struct {
 	requestUseCase *usecases.RequestUseCaseImpl
+	machineUseCase *usecases.MachineUseCaseImpl
 	fileUseCase    usecases.FileUseCase
 	logger         *logger.Logger
 }
 
 // NewRequestHandler creates a new request handler
-func NewRequestHandler(requestUseCase *usecases.RequestUseCaseImpl, logger *logger.Logger) *RequestHandler {
+func NewRequestHandler(requestUseCase *usecases.RequestUseCaseImpl, machineUseCase *usecases.MachineUseCaseImpl, logger *logger.Logger) *RequestHandler {
 	return &RequestHandler{
 		requestUseCase: requestUseCase,
+		machineUseCase: machineUseCase,
 		logger:         logger,
 	}
 }
 
 // NewRequestHandlerWithFiles creates a new request handler with file support
-func NewRequestHandlerWithFiles(requestUseCase *usecases.RequestUseCaseImpl, fileUseCase usecases.FileUseCase, logger *logger.Logger) *RequestHandler {
+func NewRequestHandlerWithFiles(requestUseCase *usecases.RequestUseCaseImpl, machineUseCase *usecases.MachineUseCaseImpl, fileUseCase usecases.FileUseCase, logger *logger.Logger) *RequestHandler {
 	return &RequestHandler{
 		requestUseCase: requestUseCase,
+		machineUseCase: machineUseCase,
 		fileUseCase:    fileUseCase,
 		logger:         logger,
 	}
@@ -70,6 +73,27 @@ type RequestListResponse struct {
 // UpdateStatusRequest represents request to update status
 type UpdateStatusRequest struct {
 	Status entities.RequestStatus `json:"status" validate:"required"`
+}
+
+// convertMachineToResponse converts entities.Machine to MachineResponse
+func convertMachineToResponse(machine *entities.Machine) *MachineResponse {
+	if machine == nil {
+		return nil
+	}
+	return &MachineResponse{
+		ID:           machine.ID,
+		OwnerID:      machine.OwnerID,
+		Manufacturer: machine.Manufacturer,
+		Country:      machine.Country,
+		Model:        machine.Model,
+		Year:         machine.Year,
+		Description:  machine.Description,
+		SerialNumber: machine.SerialNumber,
+		Attachments:  machine.Attachments,
+		Archived:     machine.Archived,
+		CreatedAt:    machine.CreatedAt,
+		UpdatedAt:    machine.UpdatedAt,
+	}
 }
 
 // CreateRequest handles POST /requests
@@ -596,9 +620,21 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 		return
 	}
 
-	// Convert to response format
+	// Convert to response format with machine information
 	requestResponses := make([]*RequestResponse, len(requests))
 	for i, request := range requests {
+		// Get machine information
+		var machineResponse *MachineResponse
+		if h.machineUseCase != nil {
+			machine, err := h.machineUseCase.GetMachineByID(c.Request.Context(), request.MachineID)
+			if err != nil {
+				h.logger.Warnf("Failed to get machine %d for request %d: %v", request.MachineID, request.ID, err)
+				// Continue without machine info rather than failing the whole request
+			} else {
+				machineResponse = convertMachineToResponse(machine)
+			}
+		}
+
 		requestResponses[i] = &RequestResponse{
 			ID:          request.ID,
 			CustomerID:  request.CustomerID,
@@ -613,6 +649,7 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 			Deadline:    request.Deadline,
 			CreatedAt:   request.CreatedAt,
 			UpdatedAt:   request.UpdatedAt,
+			Machine:     machineResponse,
 		}
 	}
 
@@ -669,9 +706,21 @@ func (h *RequestHandler) GetRequestsByStatus(c *gin.Context) {
 		return
 	}
 
-	// Convert to response format
+	// Convert to response format with machine information
 	requestResponses := make([]*RequestResponse, len(requests))
 	for i, request := range requests {
+		// Get machine information
+		var machineResponse *MachineResponse
+		if h.machineUseCase != nil {
+			machine, err := h.machineUseCase.GetMachineByID(c.Request.Context(), request.MachineID)
+			if err != nil {
+				h.logger.Warnf("Failed to get machine %d for request %d: %v", request.MachineID, request.ID, err)
+				// Continue without machine info rather than failing the whole request
+			} else {
+				machineResponse = convertMachineToResponse(machine)
+			}
+		}
+
 		requestResponses[i] = &RequestResponse{
 			ID:          request.ID,
 			CustomerID:  request.CustomerID,
@@ -686,6 +735,7 @@ func (h *RequestHandler) GetRequestsByStatus(c *gin.Context) {
 			Deadline:    request.Deadline,
 			CreatedAt:   request.CreatedAt,
 			UpdatedAt:   request.UpdatedAt,
+			Machine:     machineResponse,
 		}
 	}
 

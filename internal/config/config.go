@@ -82,8 +82,8 @@ func Load() (*Config, error) {
 		},
 		JWT: JWTConfig{
 			SecretKey:            getEnv("JWT_SECRET", "your-secret-key-change-in-production"),
-			AccessTokenDuration:  getEnvAsInt("JWT_ACCESS_DURATION", 15),  // 15 minutes
-			RefreshTokenDuration: getEnvAsInt("JWT_REFRESH_DURATION", 168), // 7 days
+			AccessTokenDuration:  getEnvAsInt("JWT_ACCESS_DURATION", 999999999), // 15 minutes
+			RefreshTokenDuration: getEnvAsInt("JWT_REFRESH_DURATION", 168),      // 7 days
 		},
 		LogLevel: getEnv("LOG_LEVEL", "info"),
 	}

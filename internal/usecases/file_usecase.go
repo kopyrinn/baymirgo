@@ -24,50 +24,33 @@ type FileStorage interface {
 
 // FileUseCaseImpl implements FileUseCase
 type FileUseCaseImpl struct {
-	fileRepo entities.FileRepository
-	userRepo entities.UserRepository
-	storage  FileStorage
-	logger   *logger.Logger
+	fileRepo    entities.FileRepository
+	userRepo    entities.UserRepository
+	machineRepo entities.MachineRepository
+	requestRepo entities.RequestRepository
+	offerRepo   entities.OfferRepository
+	storage     FileStorage
+	logger      *logger.Logger
 }
 
 // NewFileUseCase creates a new file use case
-func NewFileUseCase(fileRepo entities.FileRepository, userRepo entities.UserRepository, storage FileStorage, logger *logger.Logger) FileUseCase {
+func NewFileUseCase(fileRepo entities.FileRepository, userRepo entities.UserRepository, machineRepo entities.MachineRepository, requestRepo entities.RequestRepository, offerRepo entities.OfferRepository, storage FileStorage, logger *logger.Logger) FileUseCase {
 	return &FileUseCaseImpl{
-		fileRepo: fileRepo,
-		userRepo: userRepo,
-		storage:  storage,
-		logger:   logger,
+		fileRepo:    fileRepo,
+		userRepo:    userRepo,
+		machineRepo: machineRepo,
+		requestRepo: requestRepo,
+		offerRepo:   offerRepo,
+		storage:     storage,
+		logger:      logger,
 	}
 }
 
 // canAccessFile checks if user can access a file
 func (uc *FileUseCaseImpl) canAccessFile(file *entities.File, userID int64, userRole string) bool {
-	// Admin can access all files
-	if userRole == "admin" {
-		return true
-	}
-
-	// Users can access their own uploaded files
-	if file.UploaderID == userID {
-		return true
-	}
-
-	// For entity-related files, check if user has access to the entity
-	// This is a simplified check - in a real system, you'd check entity-specific permissions
-	switch file.EntityType {
-	case "user":
-		// Users can access their own profile files
-		return file.EntityID != nil && *file.EntityID == userID
-	case "machine", "request", "offer", "repair_history":
-		// For now, allow access to all authenticated users
-		// In a real system, you'd check if user is involved in the entity
-		return true
-	case "system":
-		// System files are accessible to all authenticated users
-		return true
-	default:
-		return false
-	}
+	// All authenticated users can access all files
+	// This provides open access to all files for users with valid tokens
+	return true
 }
 
 // canUploadFile checks if user can upload files for an entity

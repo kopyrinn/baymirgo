@@ -31,6 +31,33 @@ func NewOfferHandler(offerUseCase usecases.OfferUseCaseInterface, fileUseCase us
 	}
 }
 
+// parseFlexibleDate parses date string in multiple formats
+func parseFlexibleDate(dateStr string) (*time.Time, error) {
+	if dateStr == "" {
+		return nil, nil
+	}
+
+	// Try multiple date formats
+	dateFormats := []string{
+		time.RFC3339,           // "2006-01-02T15:04:05Z07:00"
+		"2006-01-02T15:04:05Z", // "2006-01-02T15:04:05Z"
+		"2006-01-02T15:04:05",  // "2006-01-02T15:04:05"
+		"2006-01-02T15:04Z",    // "2006-01-02T15:04Z"
+		"2006-01-02T15:04",     // "2006-01-02T15:04"
+		"2006-01-02 15:04:05",  // "2006-01-02 15:04:05"
+		"2006-01-02 15:04",     // "2006-01-02 15:04"
+		"2006-01-02",           // "2006-01-02"
+	}
+
+	for _, format := range dateFormats {
+		if parsed, err := time.Parse(format, dateStr); err == nil {
+			return &parsed, nil
+		}
+	}
+
+	return nil, fmt.Errorf("invalid date format '%s'. Supported formats: RFC3339 (2006-01-02T15:04:05Z07:00), ISO with seconds (2006-01-02T15:04:05), ISO with minutes (2006-01-02T15:04), or date only (2006-01-02)", dateStr)
+}
+
 // CreateOfferRequest represents the request body for creating an offer
 type CreateOfferRequest struct {
 	RequestID         int64    `json:"request_id" binding:"required"`
@@ -82,15 +109,15 @@ func (h *OfferHandler) CreateOffer(c *gin.Context) {
 	// Parse start date if provided
 	var startDate *time.Time
 	if req.StartDate != nil && *req.StartDate != "" {
-		if parsed, err := time.Parse(time.RFC3339, *req.StartDate); err == nil {
-			startDate = &parsed
-		} else {
+		parsed, err := parseFlexibleDate(*req.StartDate)
+		if err != nil {
 			c.JSON(http.StatusBadRequest, Response{
 				Success: false,
-				Error:   "Invalid start date format. Use RFC3339 format",
+				Error:   err.Error(),
 			})
 			return
 		}
+		startDate = parsed
 	}
 
 	// Create offer entity
@@ -119,8 +146,11 @@ func (h *OfferHandler) CreateOffer(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"message": "Offer created successfully",
-		"offer":   createdOffer,
+		"success":        true,
+		"message":        "Offer created successfully",
+		"offer":          createdOffer,
+		"files_count":    0,
+		"uploaded_files": []interface{}{},
 	})
 }
 
@@ -212,18 +242,14 @@ func (h *OfferHandler) CreateOfferWithFiles(c *gin.Context) {
 	}
 
 	// Parse optional start date
-	var startDate *time.Time
 	startDateStr := c.PostForm("start_date")
-	if startDateStr != "" {
-		if parsed, err := time.Parse(time.RFC3339, startDateStr); err == nil {
-			startDate = &parsed
-		} else {
-			c.JSON(http.StatusBadRequest, Response{
-				Success: false,
-				Error:   "Invalid start_date format. Use RFC3339 format",
-			})
-			return
-		}
+	startDate, err := parseFlexibleDate(startDateStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
 	}
 
 	// Create offer entity first
@@ -298,10 +324,14 @@ func (h *OfferHandler) CreateOfferWithFiles(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"message":        "Offer created successfully",
-		"files_count":    len(uploadedFiles),
-		"offer":          createdOffer,
-		"uploaded_files": uploadedFiles,
+		"success":            true,
+		"message":            "Offer created successfully",
+		"files_count":        len(uploadedFiles),
+		"offer":              createdOffer,
+		"uploaded_files":     uploadedFiles,
+		"action":             "offer_created",
+		"should_close_modal": true,
+		"show_notification":  true,
 	})
 }
 
@@ -650,15 +680,15 @@ func (h *OfferHandler) UpdateOffer(c *gin.Context) {
 	// Parse start date if provided
 	var startDate *time.Time
 	if req.StartDate != nil && *req.StartDate != "" {
-		if parsed, err := time.Parse(time.RFC3339, *req.StartDate); err == nil {
-			startDate = &parsed
-		} else {
+		parsed, err := parseFlexibleDate(*req.StartDate)
+		if err != nil {
 			c.JSON(http.StatusBadRequest, Response{
 				Success: false,
-				Error:   "Invalid start date format. Use RFC3339 format",
+				Error:   err.Error(),
 			})
 			return
 		}
+		startDate = parsed
 	}
 
 	// Create updated offer entity
