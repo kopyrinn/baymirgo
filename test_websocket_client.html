@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .status.connected {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.connecting {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .form-group {
+            margin: 15px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, textarea, button {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin: 5px 0;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .messages {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            background-color: #f8f9fa;
+            margin: 15px 0;
+        }
+        .message {
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .message.sent {
+            background-color: #e3f2fd;
+            text-align: right;
+        }
+        .message.received {
+            background-color: #f1f8e9;
+        }
+        .message.system {
+            background-color: #fff3e0;
+            font-style: italic;
+        }
+        .message.error {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        .timestamp {
+            font-size: 12px;
+            color: #666;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 WebSocket Chat Test - Baimir Platform</h1>
+        
+        <div id="status" class="status disconnected">
+            ❌ Disconnected
+        </div>
+
+        <div class="form-group">
+            <label for="token">JWT Token:</label>
+            <input type="text" id="token" placeholder="Paste your JWT token here">
+        </div>
+
+        <div class="form-group">
+            <label for="requestId">Request ID:</label>
+            <input type="number" id="requestId" value="1" placeholder="Enter request ID">
+        </div>
+
+        <div class="form-group">
+            <button id="connectBtn" onclick="connect()">Connect to WebSocket</button>
+            <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+        </div>
+
+        <div class="messages" id="messages"></div>
+
+        <div class="form-group">
+            <label for="messageText">Message:</label>
+            <textarea id="messageText" rows="3" placeholder="Type your message here..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <button id="sendBtn" onclick="sendMessage()" disabled>Send Message</button>
+            <button onclick="clearMessages()">Clear Messages</button>
+        </div>
+
+        <div class="form-group">
+            <h3>📋 Instructions:</h3>
+            <ol>
+                <li>Get your JWT token by logging in to the platform</li>
+                <li>Paste the token in the field above</li>
+                <li>Set the Request ID (default: 1)</li>
+                <li>Click "Connect to WebSocket"</li>
+                <li>Send test messages and see real-time updates</li>
+            </ol>
+        </div>
+
+        <div class="form-group">
+            <h3>🔍 Debug Info:</h3>
+            <div id="debugInfo" style="font-family: monospace; font-size: 12px; background: #f8f9fa; padding: 10px; border-radius: 4px;">
+                WebSocket URL: ws://localhost:8080/api/v1/ws/chat/{request_id}<br>
+                Status: Not connected<br>
+                Messages sent: 0<br>
+                Messages received: 0
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let messagesSent = 0;
+        let messagesReceived = 0;
+
+        function updateStatus(status, message) {
+            const statusEl = document.getElementById('status');
+            statusEl.className = `status ${status}`;
+            statusEl.innerHTML = message;
+            updateDebugInfo();
+        }
+
+        function updateDebugInfo() {
+            const token = document.getElementById('token').value;
+            const requestId = document.getElementById('requestId').value;
+            const wsUrl = `ws://localhost:8080/api/v1/ws/chat/${requestId}`;
+            
+            document.getElementById('debugInfo').innerHTML = `
+                WebSocket URL: ${wsUrl}<br>
+                Status: ${ws ? ws.readyState === WebSocket.OPEN ? 'Connected' : 'Connecting/Disconnected' : 'Not connected'}<br>
+                Token: ${token ? token.substring(0, 20) + '...' : 'Not set'}<br>
+                Messages sent: ${messagesSent}<br>
+                Messages received: ${messagesReceived}
+            `;
+        }
+
+        function addMessage(content, type = 'received') {
+            const messagesEl = document.getElementById('messages');
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            messageEl.innerHTML = `${content}<span class="timestamp">${timestamp}</span>`;
+            
+            messagesEl.appendChild(messageEl);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function connect() {
+            const token = document.getElementById('token').value.trim();
+            const requestId = document.getElementById('requestId').value.trim();
+
+            if (!token) {
+                alert('Please enter your JWT token');
+                return;
+            }
+
+            if (!requestId) {
+                alert('Please enter a request ID');
+                return;
+            }
+
+            updateStatus('connecting', '🔄 Connecting...');
+            
+            const wsUrl = `ws://localhost:8080/api/v1/ws/chat/${requestId}`;
+            
+            try {
+                // Note: WebSocket doesn't support custom headers directly
+                // The token needs to be passed as a query parameter or handled differently
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = function(event) {
+                    updateStatus('connected', '✅ Connected');
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                    document.getElementById('sendBtn').disabled = false;
+                    addMessage('🎉 Connected to WebSocket chat!', 'system');
+                };
+
+                ws.onmessage = function(event) {
+                    messagesReceived++;
+                    const data = JSON.parse(event.data);
+                    addMessage(`📨 ${data.type}: ${JSON.stringify(data.data)}`, 'received');
+                    updateDebugInfo();
+                };
+
+                ws.onclose = function(event) {
+                    updateStatus('disconnected', '❌ Disconnected');
+                    document.getElementById('connectBtn').disabled = false;
+                    document.getElementById('disconnectBtn').disabled = true;
+                    document.getElementById('sendBtn').disabled = true;
+                    addMessage(`🔌 Connection closed: ${event.code} - ${event.reason}`, 'error');
+                };
+
+                ws.onerror = function(error) {
+                    addMessage(`🚨 WebSocket error: ${error}`, 'error');
+                    console.error('WebSocket error:', error);
+                };
+
+            } catch (error) {
+                updateStatus('disconnected', '❌ Connection failed');
+                addMessage(`🚨 Failed to connect: ${error.message}`, 'error');
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function sendMessage() {
+            const messageText = document.getElementById('messageText').value.trim();
+            
+            if (!messageText) {
+                alert('Please enter a message');
+                return;
+            }
+
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('WebSocket is not connected');
+                return;
+            }
+
+            const message = {
+                type: 'chat',
+                data: {
+                    content: messageText,
+                    receiver_id: null // Broadcast message
+                }
+            };
+
+            try {
+                ws.send(JSON.stringify(message));
+                messagesSent++;
+                addMessage(`📤 You: ${messageText}`, 'sent');
+                document.getElementById('messageText').value = '';
+                updateDebugInfo();
+            } catch (error) {
+                addMessage(`🚨 Failed to send message: ${error.message}`, 'error');
+            }
+        }
+
+        function clearMessages() {
+            document.getElementById('messages').innerHTML = '';
+            messagesSent = 0;
+            messagesReceived = 0;
+            updateDebugInfo();
+        }
+
+        // Allow Enter key to send message
+        document.getElementById('messageText').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Initialize debug info
+        updateDebugInfo();
+    </script>
+</body>
+</html>

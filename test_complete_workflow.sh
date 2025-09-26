@@ -1,8 +1,8 @@
 #!/bin/bash
 
-# 🔄 Тестирование полного workflow: от accept offer до repair history с feedback
-echo "🔄 Полный Workflow: Accept Offer → Repair History с Feedback"
-echo "=============================================================="
+# 🔄 Тестирование полного workflow: от accept offer до repair history с feedback + WebSocket
+echo "🔄 Полный Workflow: Accept Offer → Repair History с Feedback + WebSocket Chat"
+echo "=============================================================================="
 
 # Цвета для вывода
 GREEN='\033[0;32m'
@@ -268,10 +268,49 @@ else
 fi
 
 echo ""
-echo -e "${GREEN}🎯 Workflow готов к использованию!${NC}"
+echo -e "${PURPLE}🔌 WebSocket Chat Testing${NC}"
+echo "========================="
+
+if [ "$CUSTOMER_TOKEN" != "" ] && [ "$ENGINEER_TOKEN" != "" ]; then
+    echo -e "${BLUE}📊 Проверка статистики WebSocket подключений...${NC}"
+    WS_STATS=$(curl -s -H "Authorization: Bearer $CUSTOMER_TOKEN" \
+        "$BASE_URL/ws/stats?request_id=9" | jq -r '.stats.total_connections' 2>/dev/null || echo "0")
+    echo "Активных WebSocket подключений: $WS_STATS"
+
+    echo ""
+    echo -e "${YELLOW}🔌 WebSocket подключение:${NC}"
+    echo "URL: ws://localhost:8080/api/v1/ws/chat/9"
+    echo "Headers: Authorization: Bearer <your_token>"
+    echo ""
+    echo -e "${YELLOW}📱 JavaScript пример:${NC}"
+    echo "const ws = new WebSocket('ws://localhost:8080/api/v1/ws/chat/9', [], {"
+    echo "  headers: { 'Authorization': 'Bearer $CUSTOMER_TOKEN' }"
+    echo "});"
+    echo ""
+    echo "ws.onmessage = (event) => {"
+    echo "  const message = JSON.parse(event.data);"
+    echo "  console.log('Received:', message);"
+    echo "};"
+    echo ""
+    echo "// Отправка сообщения"
+    echo "ws.send(JSON.stringify({"
+    echo "  type: 'chat',"
+    echo "  data: { content: 'Hello from WebSocket!' }"
+    echo "}));"
+else
+    echo -e "${YELLOW}⚠️  Установите токены для тестирования WebSocket${NC}"
+fi
+
+echo ""
+echo -e "${GREEN}🎯 Workflow + WebSocket Chat готов к использованию!${NC}"
 echo ""
 echo -e "${BLUE}📚 Документация:${NC}"
-echo "• docs/COMPLETE_WORKFLOW_FLOW.md - подробное описание"
+echo "• docs/COMPLETE_WORKFLOW_FLOW.md - подробное описание + WebSocket"
+echo "• docs/WEBSOCKET_CHAT_IMPLEMENTATION.md - WebSocket документация"
+echo "• docs/WEBSOCKET_IMPLEMENTATION_SUMMARY.md - краткая сводка WebSocket"
 echo "• docs/API_OFFERS.md - API предложений"
 echo "• docs/API_REPAIR_HISTORY.md - API истории ремонтов"
 echo "• docs/API_MESSAGES.md - API сообщений"
+echo ""
+echo -e "${BLUE}🧪 Дополнительные тесты:${NC}"
+echo "• ./test_websocket_chat.sh - тестирование WebSocket чата"

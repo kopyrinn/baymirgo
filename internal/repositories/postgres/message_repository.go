@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/jmoiron/sqlx"
 )
 
 // messageDB represents message data structure for database operations
@@ -86,14 +86,14 @@ func (r *MessageRepository) Create(ctx context.Context, message *entities.Messag
 		RETURNING id, created_at, updated_at`
 
 	var createdMessage entities.Message = *message
-	
+
 	// Convert attachments to JSON
 	attachmentsJSON, err := json.Marshal(message.Attachments)
 	if err != nil {
 		r.logger.Errorf("Failed to marshal attachments: %v", err)
 		return nil, fmt.Errorf("failed to marshal attachments: %w", err)
 	}
-	
+
 	err = r.db.QueryRowContext(ctx, query,
 		message.RequestID, message.SenderID, message.ReceiverID, message.Type,
 		message.Content, string(attachmentsJSON), message.IsRead,
@@ -105,7 +105,7 @@ func (r *MessageRepository) Create(ctx context.Context, message *entities.Messag
 		return nil, fmt.Errorf("failed to create message: %w", err)
 	}
 
-	r.logger.Infof("Message created successfully: ID=%d, RequestID=%d, SenderID=%d", 
+	r.logger.Infof("Message created successfully: ID=%d, RequestID=%d, SenderID=%d",
 		createdMessage.ID, createdMessage.RequestID, createdMessage.SenderID)
 	return &createdMessage, nil
 }
@@ -197,7 +197,7 @@ func (r *MessageRepository) List(ctx context.Context, filter entities.MessageFil
 		SELECT id, request_id, sender_id, receiver_id, type, content, attachments, is_read, read_at, created_at, updated_at
 		FROM messages 
 		WHERE 1=1`
-	
+
 	args := []interface{}{}
 	argIndex := 1
 
@@ -574,4 +574,145 @@ func (r *MessageRepository) GetLastMessage(ctx context.Context, requestID int64)
 	}
 
 	return r.convertToEntity(&dbMessage)
+}
+
+// GetUserConversations gets all conversations for a user
+func (r *MessageRepository) GetUserConversations(ctx context.Context, userID int64, limit, offset int64) ([]*entities.Conversation, error) {
+	query := `
+		WITH conversation_data AS (
+			SELECT
+				m.request_id,
+				r.title as request_title,
+				CASE
+					WHEN m.sender_id = $1 AND m.receiver_id IS NOT NULL THEN m.receiver_id
+					WHEN m.receiver_id = $1 AND m.sender_id != 0 THEN m.sender_id
+					ELSE NULL
+				END as interlocutor_id,
+				MAX(m.created_at) as last_message_time
+			FROM messages m
+			JOIN requests r ON m.request_id = r.id
+			WHERE (m.sender_id = $1 OR m.receiver_id = $1)
+			AND (
+				(m.sender_id = $1 AND m.receiver_id IS NOT NULL) OR
+				(m.receiver_id = $1 AND m.sender_id != 0)
+			)
+			GROUP BY m.request_id, r.title,
+				CASE
+					WHEN m.sender_id = $1 AND m.receiver_id IS NOT NULL THEN m.receiver_id
+					WHEN m.receiver_id = $1 AND m.sender_id != 0 THEN m.sender_id
+					ELSE NULL
+				END
+			HAVING CASE
+					WHEN m.sender_id = $1 AND m.receiver_id IS NOT NULL THEN m.receiver_id
+					WHEN m.receiver_id = $1 AND m.sender_id != 0 THEN m.sender_id
+					ELSE NULL
+				END IS NOT NULL
+		),
+		conversation_with_users AS (
+			SELECT
+				cd.request_id,
+				cd.request_title,
+				cd.interlocutor_id,
+				cd.last_message_time,
+				u.name || ' ' || u.surname as interlocutor_name,
+				u.role as interlocutor_role
+			FROM conversation_data cd
+			JOIN users u ON cd.interlocutor_id = u.id
+		)
+		SELECT
+			cwu.request_id,
+			cwu.request_title,
+			cwu.interlocutor_id,
+			cwu.interlocutor_name,
+			cwu.interlocutor_role,
+			cwu.last_message_time,
+			(SELECT COUNT(*) FROM messages m2
+			 WHERE m2.request_id = cwu.request_id
+			 AND m2.receiver_id = $2
+			 AND m2.sender_id = cwu.interlocutor_id
+			 AND m2.is_read = false) as unread_count
+		FROM conversation_with_users cwu
+		ORDER BY cwu.last_message_time DESC
+		LIMIT $3 OFFSET $4`
+
+	rows, err := r.db.QueryContext(ctx, query, userID, userID, limit, offset)
+	if err != nil {
+		r.logger.Errorf("Failed to get conversations for user %d: %v", userID, err)
+		return nil, fmt.Errorf("failed to get conversations: %w", err)
+	}
+	defer rows.Close()
+
+	var conversations []*entities.Conversation
+	for rows.Next() {
+		var conv entities.Conversation
+		var lastMessageTime string
+
+		err := rows.Scan(
+			&conv.RequestID,
+			&conv.RequestTitle,
+			&conv.InterlocutorID,
+			&conv.InterlocutorName,
+			&conv.InterlocutorRole,
+			&lastMessageTime,
+			&conv.UnreadCount,
+		)
+		if err != nil {
+			r.logger.Errorf("Failed to scan conversation: %v", err)
+			continue
+		}
+
+		// Parse last message time
+		if parsedTime, err := time.Parse(time.RFC3339, lastMessageTime); err == nil {
+			conv.UpdatedAt = parsedTime
+		}
+
+		// Get last message for this conversation
+		lastMessage, err := r.GetLastMessage(ctx, conv.RequestID)
+		if err == nil && lastMessage != nil {
+			conv.LastMessage = lastMessage
+		}
+
+		conversations = append(conversations, &conv)
+	}
+
+	if err = rows.Err(); err != nil {
+		r.logger.Errorf("Error iterating conversations: %v", err)
+		return nil, fmt.Errorf("error iterating conversations: %w", err)
+	}
+
+	return conversations, nil
+}
+
+// GetConversationMessages gets messages between user and interlocutor for a specific request
+func (r *MessageRepository) GetConversationMessages(ctx context.Context, requestID int64, userID int64, interlocutorID int64, limit, offset int64) ([]*entities.Message, error) {
+	query := `
+		SELECT id, request_id, sender_id, receiver_id, type, content, attachments, is_read, read_at, created_at, updated_at
+		FROM messages
+		WHERE request_id = $1
+		AND (
+			(sender_id = $2 AND receiver_id = $3) OR
+			(sender_id = $3 AND receiver_id = $2) OR
+			type = 'system'
+		)
+		ORDER BY created_at ASC
+		LIMIT $4 OFFSET $5`
+
+	var dbMessages []messageDB
+	err := r.db.SelectContext(ctx, &dbMessages, query, requestID, userID, interlocutorID, limit, offset)
+	if err != nil {
+		r.logger.Errorf("Failed to get conversation messages for request %d between users %d and %d: %v", requestID, userID, interlocutorID, err)
+		return nil, fmt.Errorf("failed to get conversation messages: %w", err)
+	}
+
+	messages := make([]*entities.Message, 0, len(dbMessages))
+	for _, dbMessage := range dbMessages {
+		message, err := r.convertToEntity(&dbMessage)
+		if err != nil {
+			r.logger.Errorf("Failed to convert message: %v", err)
+			continue
+		}
+		messages = append(messages, message)
+	}
+
+	return messages, nil
 }

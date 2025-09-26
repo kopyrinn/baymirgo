@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/jmoiron/sqlx"
 )
 
 // offerDB represents offer data structure for database operations
@@ -78,6 +79,49 @@ func (r *OfferRepository) convertToEntity(dbOffer *offerDB) (*entities.Offer, er
 	}, nil
 }
 
+// convertToEntityWithDetails converts offerWithDetailsDB to entities.Offer with related data
+func (r *OfferRepository) convertToEntityWithDetails(dbOffer *offerWithDetailsDB) (*entities.Offer, error) {
+	// First convert the base offer
+	offer, err := r.convertToEntity(&dbOffer.offerDB)
+	if err != nil {
+		return nil, err
+	}
+
+	// Parse request budget if present
+	var budget *float64
+	if dbOffer.RequestBudget != nil && *dbOffer.RequestBudget != "" {
+		if parsedBudget, err := strconv.ParseFloat(*dbOffer.RequestBudget, 64); err == nil {
+			budget = &parsedBudget
+		}
+	}
+
+	// Parse request deadline if present
+	var deadline *time.Time
+	if dbOffer.RequestDeadline != nil && *dbOffer.RequestDeadline != "" {
+		if parsedDeadline, err := time.Parse(time.RFC3339, *dbOffer.RequestDeadline); err == nil {
+			deadline = &parsedDeadline
+		}
+	}
+
+	// Add related request data
+	offer.Request = &entities.Request{
+		ID:       offer.RequestID,
+		Title:    dbOffer.RequestTitle,
+		Location: dbOffer.RequestLocation,
+		Budget:   budget,
+		Deadline: deadline,
+	}
+
+	// Add related machine data
+	offer.Request.Machine = &entities.Machine{
+		Manufacturer: dbOffer.MachineManufacturer,
+		Model:        dbOffer.MachineModel,
+		Country:      dbOffer.MachineCountry,
+	}
+
+	return offer, nil
+}
+
 // Create creates a new offer
 func (r *OfferRepository) Create(ctx context.Context, offer *entities.Offer) (*entities.Offer, error) {
 	query := `
@@ -86,7 +130,7 @@ func (r *OfferRepository) Create(ctx context.Context, offer *entities.Offer) (*e
 		RETURNING id, created_at, updated_at`
 
 	var createdOffer entities.Offer = *offer
-	
+
 	// Convert attachments to JSON
 	attachmentsJSON, err := json.Marshal(offer.Attachments)
 	if err != nil {
@@ -100,7 +144,7 @@ func (r *OfferRepository) Create(ctx context.Context, offer *entities.Offer) (*e
 		str := offer.StartDate.Format(time.RFC3339)
 		startDateStr = &str
 	}
-	
+
 	err = r.db.QueryRowContext(ctx, query,
 		offer.RequestID, offer.EngineerID, offer.Price, offer.Description,
 		offer.Status, offer.EstimatedDuration, startDateStr, string(attachmentsJSON),
@@ -112,7 +156,7 @@ func (r *OfferRepository) Create(ctx context.Context, offer *entities.Offer) (*e
 		return nil, fmt.Errorf("failed to create offer: %w", err)
 	}
 
-	r.logger.Infof("Offer created successfully: ID=%d, RequestID=%d, EngineerID=%d, Price=%.2f", 
+	r.logger.Infof("Offer created successfully: ID=%d, RequestID=%d, EngineerID=%d, Price=%.2f",
 		createdOffer.ID, createdOffer.RequestID, createdOffer.EngineerID, createdOffer.Price)
 	return &createdOffer, nil
 }
@@ -425,6 +469,20 @@ func (r *OfferRepository) GetByRequestID(ctx context.Context, requestID int64, l
 	return offers, nil
 }
 
+// offerWithDetailsDB represents offer data with related request and machine details
+type offerWithDetailsDB struct {
+	offerDB
+	// Request details
+	RequestTitle    string  `db:"request_title"`
+	RequestLocation string  `db:"request_location"`
+	RequestBudget   *string `db:"request_budget"`
+	RequestDeadline *string `db:"request_deadline"`
+	// Machine details
+	MachineManufacturer string `db:"machine_manufacturer"`
+	MachineModel        string `db:"machine_model"`
+	MachineCountry      string `db:"machine_country"`
+}
+
 // GetByEngineerID retrieves offers by a specific engineer
 func (r *OfferRepository) GetByEngineerID(ctx context.Context, engineerID int64, limit, offset int64) ([]*entities.Offer, error) {
 	query := `
@@ -446,6 +504,41 @@ func (r *OfferRepository) GetByEngineerID(ctx context.Context, engineerID int64,
 		offer, err := r.convertToEntity(&dbOffer)
 		if err != nil {
 			r.logger.Errorf("Failed to convert offer %d: %v", dbOffer.ID, err)
+			continue
+		}
+		offers[i] = offer
+	}
+
+	return offers, nil
+}
+
+// GetByEngineerIDWithDetails retrieves offers by a specific engineer with request and machine details
+func (r *OfferRepository) GetByEngineerIDWithDetails(ctx context.Context, engineerID int64, limit, offset int64) ([]*entities.Offer, error) {
+	query := `
+		SELECT
+			o.id, o.request_id, o.engineer_id, o.price, o.description, o.status,
+			o.estimated_duration, o.start_date, o.attachments, o.created_at, o.updated_at,
+			r.title as request_title, r.location as request_location, r.budget as request_budget, r.deadline as request_deadline,
+			m.manufacturer as machine_manufacturer, m.model as machine_model, m.country as machine_country
+		FROM offers o
+		JOIN requests r ON o.request_id = r.id
+		JOIN machines m ON r.machine_id = m.id
+		WHERE o.engineer_id = $1
+		ORDER BY o.created_at DESC
+		LIMIT $2 OFFSET $3`
+
+	var dbOffers []offerWithDetailsDB
+	err := r.db.SelectContext(ctx, &dbOffers, query, engineerID, limit, offset)
+	if err != nil {
+		r.logger.Errorf("Failed to get offers with details by engineer ID %d: %v", engineerID, err)
+		return nil, fmt.Errorf("failed to get offers with details by engineer ID: %w", err)
+	}
+
+	offers := make([]*entities.Offer, len(dbOffers))
+	for i, dbOffer := range dbOffers {
+		offer, err := r.convertToEntityWithDetails(&dbOffer)
+		if err != nil {
+			r.logger.Errorf("Failed to convert offer with details %d: %v", dbOffer.ID, err)
 			continue
 		}
 		offers[i] = offer

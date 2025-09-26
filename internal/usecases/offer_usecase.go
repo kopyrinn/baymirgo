@@ -16,27 +16,29 @@ type OfferUseCaseInterface interface {
 	GetOfferByID(ctx context.Context, id int64, userID int64, userRole string) (*entities.Offer, error)
 	UpdateOffer(ctx context.Context, offer *entities.Offer, userID int64, userRole string) (*entities.Offer, error)
 	DeleteOffer(ctx context.Context, id int64, userID int64, userRole string) error
-	
+
 	// List operations
 	ListOffers(ctx context.Context, filter entities.OfferFilter, userID int64, userRole string) ([]*entities.Offer, int64, error)
 	GetOffersByRequest(ctx context.Context, requestID int64, userID int64, userRole string) ([]*entities.Offer, error)
 	GetOffersByEngineer(ctx context.Context, engineerID int64, userID int64, userRole string) ([]*entities.Offer, error)
-	
+	GetOffersByEngineerWithDetails(ctx context.Context, engineerID int64, userID int64, userRole string) ([]*entities.Offer, error)
+
 	// Status operations
 	AcceptOffer(ctx context.Context, offerID int64, userID int64) error
 	RejectOffer(ctx context.Context, offerID int64, userID int64) error
 	WithdrawOffer(ctx context.Context, offerID int64, userID int64) error
-	
+
 	// Statistics
 	GetOfferStats(ctx context.Context, engineerID *int64, userID int64, userRole string) (map[entities.OfferStatus]int64, error)
 }
 
 // OfferUseCaseImpl implements OfferUseCaseInterface
 type OfferUseCaseImpl struct {
-	offerRepo   entities.OfferRepository
-	requestRepo entities.RequestRepository
-	userRepo    entities.UserRepository
-	logger      *logger.Logger
+	offerRepo      entities.OfferRepository
+	requestRepo    entities.RequestRepository
+	userRepo       entities.UserRepository
+	messageUseCase MessageUseCaseInterface
+	logger         *logger.Logger
 }
 
 // NewOfferUseCase creates a new offer use case
@@ -44,13 +46,15 @@ func NewOfferUseCase(
 	offerRepo entities.OfferRepository,
 	requestRepo entities.RequestRepository,
 	userRepo entities.UserRepository,
+	messageUseCase MessageUseCaseInterface,
 	logger *logger.Logger,
 ) OfferUseCaseInterface {
 	return &OfferUseCaseImpl{
-		offerRepo:   offerRepo,
-		requestRepo: requestRepo,
-		userRepo:    userRepo,
-		logger:      logger,
+		offerRepo:      offerRepo,
+		requestRepo:    requestRepo,
+		userRepo:       userRepo,
+		messageUseCase: messageUseCase,
+		logger:         logger,
 	}
 }
 
@@ -107,9 +111,9 @@ func (uc *OfferUseCaseImpl) CreateOffer(ctx context.Context, offer *entities.Off
 		return nil, fmt.Errorf("failed to create offer: %w", err)
 	}
 
-	uc.logger.Infof("Offer created: ID=%d, RequestID=%d, EngineerID=%d, Price=%.2f", 
+	uc.logger.Infof("Offer created: ID=%d, RequestID=%d, EngineerID=%d, Price=%.2f",
 		createdOffer.ID, createdOffer.RequestID, createdOffer.EngineerID, createdOffer.Price)
-	
+
 	return createdOffer, nil
 }
 
@@ -359,6 +363,33 @@ func (uc *OfferUseCaseImpl) GetOffersByEngineer(ctx context.Context, engineerID 
 	return offers, nil
 }
 
+// GetOffersByEngineerWithDetails gets offers by a specific engineer with request and machine details
+func (uc *OfferUseCaseImpl) GetOffersByEngineerWithDetails(ctx context.Context, engineerID int64, userID int64, userRole string) ([]*entities.Offer, error) {
+	// Check permissions
+	canView := false
+	switch userRole {
+	case "admin":
+		canView = true
+	case "engineer":
+		canView = engineerID == userID // Engineers can only see their own offers
+	case "customer":
+		// Customers cannot directly view engineer's offers
+		canView = false
+	}
+
+	if !canView {
+		return nil, fmt.Errorf("access denied")
+	}
+
+	// Get offers by engineer with details
+	offers, err := uc.offerRepo.GetByEngineerIDWithDetails(ctx, engineerID, 100, 0)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get offers by engineer with details: %w", err)
+	}
+
+	return offers, nil
+}
+
 // AcceptOffer accepts an offer (only customer who owns the request can do this)
 func (uc *OfferUseCaseImpl) AcceptOffer(ctx context.Context, offerID int64, userID int64) error {
 	// Get offer
@@ -409,6 +440,35 @@ func (uc *OfferUseCaseImpl) AcceptOffer(ctx context.Context, offerID int64, user
 	if err := uc.requestRepo.UpdateStatus(ctx, offer.RequestID, entities.RequestStatusActive); err != nil {
 		uc.logger.Errorf("Failed to update request status to active: %v", err)
 		// Don't fail the whole operation, just log the error
+	}
+
+	// Send automatic system message about deal agreement
+	uc.logger.Infof("Attempting to create system message for accepted offer %d", offerID)
+	if uc.messageUseCase != nil {
+		uc.logger.Infof("MessageUseCase is available, creating system message")
+		systemMessage := &entities.Message{
+			RequestID:   offer.RequestID,
+			SenderID:    request.CustomerID, // Customer as sender
+			ReceiverID:  &offer.EngineerID,  // Engineer as receiver
+			Type:        entities.MessageTypeSystem,
+			Content:     fmt.Sprintf("🤝 Сделка согласована! Клиент принял предложение инженера на сумму %.2f тенге. Работа может быть начата.", offer.Price),
+			Attachments: []string{},
+			IsRead:      false,
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		}
+
+		uc.logger.Infof("System message prepared: RequestID=%d, SenderID=%d, ReceiverID=%d, Content=%s",
+			systemMessage.RequestID, systemMessage.SenderID, *systemMessage.ReceiverID, systemMessage.Content)
+		_, err := uc.messageUseCase.CreateMessage(ctx, systemMessage, request.CustomerID, "system")
+		if err != nil {
+			uc.logger.Errorf("Failed to create system message for accepted offer %d: %v", offerID, err)
+			// Don't fail the whole operation, just log the error
+		} else {
+			uc.logger.Infof("System message created successfully for accepted offer: ID=%d", offerID)
+		}
+	} else {
+		uc.logger.Errorf("MessageUseCase is nil! Cannot create system message for offer %d", offerID)
 	}
 
 	uc.logger.Infof("Offer accepted: ID=%d, RequestID=%d, EngineerID=%d", offerID, offer.RequestID, offer.EngineerID)

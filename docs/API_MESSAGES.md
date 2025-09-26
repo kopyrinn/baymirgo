@@ -150,6 +150,91 @@ Content-Type: application/json
 }
 ```
 
+### Send Message with Files
+
+**POST** `/messages/with-files`
+
+Sends a new message with file attachments within a repair request context.
+
+**Request Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Form Fields:**
+- `request_id` (string, required): ID of the request this message belongs to
+- `receiver_id` (string, optional): ID of the message receiver (null for broadcast)
+- `type` (string, optional): Message type: `text`, `file`, `image`, `system` (default: `file`)
+- `content` (string, optional): Message content (default: "📎 File attachment")
+- `files` (file[], optional): Array of files to upload
+
+**Supported File Types:**
+- Images: JPEG, PNG, GIF, WebP
+- Documents: PDF, TXT, DOC, DOCX, XLS, XLSX
+- Archives: ZIP, RAR
+- Media: MP4, AVI, QuickTime, MP3, WAV, OGG
+- Max file size: 100MB per file
+
+**Response 201 - Success:**
+```json
+{
+  "success": true,
+  "message": "Message created successfully",
+  "files_count": 2,
+  "data": {
+    "id": 123,
+    "request_id": 11,
+    "sender_id": 5,
+    "receiver_id": 12,
+    "type": "file",
+    "content": "Here are the repair photos",
+    "attachments": [
+      "message/2025/09/24/123/repair_photo_1.jpg",
+      "message/2025/09/24/123/repair_photo_2.jpg"
+    ],
+    "is_read": false,
+    "created_at": "2025-09-24T10:30:00Z",
+    "updated_at": "2025-09-24T10:30:00Z"
+  },
+  "uploaded_files": [
+    {
+      "id": 456,
+      "original_name": "repair_photo_1.jpg",
+      "storage_path": "message/2025/09/24/123/repair_photo_1.jpg",
+      "mime_type": "image/jpeg",
+      "file_type": "image",
+      "size": 2048576,
+      "status": "active"
+    }
+  ]
+}
+```
+
+**Response 400 - Bad Request:**
+```json
+{
+  "success": false,
+  "error": "request_id is required"
+}
+```
+
+**Response 413 - File Too Large:**
+```json
+{
+  "success": false,
+  "error": "file size exceeds 100MB limit"
+}
+```
+
+**Response 415 - Unsupported Media Type:**
+```json
+{
+  "success": false,
+  "error": "file type not allowed: application/x-executable"
+}
+```
+
 ### Mark Message as Read
 
 **PUT** `/messages/{id}/read`

@@ -16,6 +16,7 @@ import (
 	"github.com/Olzzhas/baimir-go/internal/repositories/postgres"
 	"github.com/Olzzhas/baimir-go/internal/storage"
 	"github.com/Olzzhas/baimir-go/internal/usecases"
+	"github.com/Olzzhas/baimir-go/internal/websocket"
 	"github.com/Olzzhas/baimir-go/pkg/auth"
 	"github.com/Olzzhas/baimir-go/pkg/database"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
@@ -67,16 +68,25 @@ func main() {
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
 	machineUseCase := usecases.NewMachineUseCase(machineRepository, userRepository, appLogger)
-	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, appLogger)
-	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, appLogger)
+	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, repairHistoryRepository, offerRepository, appLogger)
 	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, appLogger)
+	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, messageUseCase, appLogger)
 	repairHistoryUseCase := usecases.NewRepairHistoryUseCase(repairHistoryRepository, requestRepository, machineRepository, userRepository, appLogger)
+
+	// Initialize WebSocket hub
+	wsHub := websocket.NewHub(appLogger)
+	go wsHub.Run() // Start hub in background
+
+	// Set WebSocket hub in MessageUseCase for real-time messaging
+	if messageUseCaseImpl, ok := messageUseCase.(*usecases.MessageUseCaseImpl); ok {
+		messageUseCaseImpl.SetWebSocketHub(wsHub)
+	}
 
 	// Initialize handlers (without file support first)
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
 	userHandler := handlers.NewUserHandler(userUseCase, appLogger)
-	messageHandler := handlers.NewMessageHandler(messageUseCase, appLogger)
 	repairHistoryHandler := handlers.NewRepairHistoryHandler(repairHistoryUseCase, appLogger)
+	wsHandler := handlers.NewWebSocketHandler(wsHub, messageUseCase, requestUseCase, appLogger)
 
 	// Initialize file storage
 	minioStorage, err := storage.NewMinioStorage(
@@ -101,6 +111,7 @@ func main() {
 	requestHandler := handlers.NewRequestHandlerWithFiles(requestUseCase, machineUseCase, fileUseCase, appLogger)
 	offerHandler := handlers.NewOfferHandler(offerUseCase, fileUseCase, appLogger)
 	machineHandler := handlers.NewMachineHandler(machineUseCase, fileUseCase, appLogger)
+	messageHandler := handlers.NewMessageHandler(messageUseCase, fileUseCase, appLogger)
 
 	// Initialize notification components
 	notificationRepository := postgres.NewNotificationRepository(pgDB.DB, appLogger)
@@ -228,6 +239,7 @@ func main() {
 				requests.GET("/:id", requestHandler.GetRequest)
 				requests.PUT("/:id", requestHandler.UpdateRequest)
 				requests.PUT("/:id/status", requestHandler.UpdateRequestStatus)
+				requests.POST("/:id/complete-work", requestHandler.CompleteWork) // New endpoint for completing work
 				requests.DELETE("/:id", requestHandler.DeleteRequest)
 				// Request-specific offer routes
 				requests.GET("/:id/offers", offerHandler.GetOffersByRequest)
@@ -262,13 +274,23 @@ func main() {
 			messages := protected.Group("/messages")
 			{
 				messages.POST("", messageHandler.CreateMessage)
+				messages.POST("/with-files", messageHandler.CreateMessageWithFiles)
 				messages.GET("", messageHandler.ListMessages)
 				messages.GET("/unread", messageHandler.GetUnreadMessages)
 				messages.GET("/stats", messageHandler.GetMessageStats)
+				messages.GET("/my-conversations", messageHandler.GetMyConversations)
+				messages.GET("/conversation/:request_id/:interlocutor_id", messageHandler.GetConversationWithUser)
 				messages.GET("/:id", messageHandler.GetMessage)
 				messages.PUT("/:id", messageHandler.UpdateMessage)
 				messages.DELETE("/:id", messageHandler.DeleteMessage)
 				messages.POST("/:id/read", messageHandler.MarkMessageAsRead)
+			}
+
+			// WebSocket routes for real-time chat
+			ws := protected.Group("/ws")
+			{
+				ws.GET("/chat/:request_id", wsHandler.HandleWebSocket)
+				ws.GET("/stats", wsHandler.GetChatStats)
 			}
 
 			// Repair History routes

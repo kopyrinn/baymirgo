@@ -97,10 +97,12 @@ func (r *UpdateRequestRequest) Validate() error {
 
 // RequestUseCaseImpl implements request business logic
 type RequestUseCaseImpl struct {
-	requestRepository entities.RequestRepository
-	userRepository    entities.UserRepository
-	machineRepository entities.MachineRepository
-	logger            *logger.Logger
+	requestRepository       entities.RequestRepository
+	userRepository          entities.UserRepository
+	machineRepository       entities.MachineRepository
+	repairHistoryRepository entities.RepairHistoryRepository
+	offerRepository         entities.OfferRepository
+	logger                  *logger.Logger
 }
 
 // NewRequestUseCase creates a new request use case
@@ -108,13 +110,17 @@ func NewRequestUseCase(
 	requestRepo entities.RequestRepository,
 	userRepo entities.UserRepository,
 	machineRepo entities.MachineRepository,
+	repairHistoryRepo entities.RepairHistoryRepository,
+	offerRepo entities.OfferRepository,
 	logger *logger.Logger,
 ) *RequestUseCaseImpl {
 	return &RequestUseCaseImpl{
-		requestRepository: requestRepo,
-		userRepository:    userRepo,
-		machineRepository: machineRepo,
-		logger:            logger,
+		requestRepository:       requestRepo,
+		userRepository:          userRepo,
+		machineRepository:       machineRepo,
+		repairHistoryRepository: repairHistoryRepo,
+		offerRepository:         offerRepo,
+		logger:                  logger,
 	}
 }
 
@@ -433,4 +439,93 @@ func (uc *RequestUseCaseImpl) GetRequestsByStatus(ctx context.Context, status en
 	}
 
 	return requests, nil
+}
+
+// CompleteWork completes work on a request and creates repair history
+func (uc *RequestUseCaseImpl) CompleteWork(ctx context.Context, requestID int64, req *CompleteWorkRequest, userID int64, userRole string) (*entities.RepairHistory, error) {
+	// Validate request
+	if err := req.Validate(); err != nil {
+		return nil, fmt.Errorf("validation error: %w", err)
+	}
+
+	// Get the request
+	request, err := uc.GetRequestByID(ctx, requestID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get request: %w", err)
+	}
+
+	// Check if request is in active status
+	if request.Status != entities.RequestStatusActive {
+		return nil, fmt.Errorf("request must be in active status to complete work, current status: %s", request.Status)
+	}
+
+	// Verify engineer has accepted offer for this request
+	offers, err := uc.offerRepository.GetByRequestID(ctx, requestID, 100, 0) // Get all offers for this request
+	if err != nil {
+		return nil, fmt.Errorf("failed to get offers for request: %w", err)
+	}
+
+	var acceptedOffer *entities.Offer
+	for _, offer := range offers {
+		if offer.EngineerID == userID && offer.Status == entities.OfferStatusAccepted {
+			acceptedOffer = offer
+			break
+		}
+	}
+
+	if acceptedOffer == nil {
+		return nil, fmt.Errorf("engineer does not have an accepted offer for this request")
+	}
+
+	// Create repair history
+	now := time.Now()
+	repairHistory := &entities.RepairHistory{
+		RequestID:         requestID,
+		MachineID:         request.MachineID,
+		EngineerID:        userID,
+		CustomerID:        request.CustomerID,
+		OfferID:           &acceptedOffer.ID,
+		Title:             request.Title,
+		Description:       request.Description,
+		Status:            entities.RepairStatusCompleted,
+		Priority:          entities.RepairPriorityMedium,                           // Default priority
+		StartDate:         now.Add(-time.Duration(req.ActualDuration) * time.Hour), // Estimate start time
+		EndDate:           &now,
+		EstimatedDuration: req.ActualDuration, // Use actual as estimated for now
+		ActualDuration:    &req.ActualDuration,
+		Cost:              req.Cost,
+		PartsUsed:         req.PartsUsed,
+		WorkPerformed:     req.WorkPerformed,
+		Issues:            req.Issues,
+		Resolution:        req.Resolution,
+		QualityRating:     req.QualityRating,
+		CustomerFeedback:  req.CustomerFeedback,
+		Attachments:       req.Attachments,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+
+	// Validate repair history
+	if err := repairHistory.Validate(); err != nil {
+		return nil, fmt.Errorf("repair history validation error: %w", err)
+	}
+
+	// Create repair history in repository
+	createdRepairHistory, err := uc.repairHistoryRepository.Create(ctx, repairHistory)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create repair history: %w", err)
+	}
+
+	// Update request status to completed
+	err = uc.requestRepository.UpdateStatus(ctx, requestID, entities.RequestStatusCompleted)
+	if err != nil {
+		uc.logger.Errorf("Failed to update request status to completed: %v", err)
+		// Don't return error here as repair history was created successfully
+		// Just log the error
+	}
+
+	uc.logger.Infof("Work completed successfully: RequestID=%d, RepairHistoryID=%d, EngineerID=%d",
+		requestID, createdRepairHistory.ID, userID)
+
+	return createdRepairHistory, nil
 }

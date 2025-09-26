@@ -807,3 +807,58 @@ func (h *RequestHandler) uploadFileForRequest(c *gin.Context, fileHeader *multip
 
 	return uploadedFile, nil
 }
+
+// CompleteWork handles POST /requests/:id/complete-work
+func (h *RequestHandler) CompleteWork(c *gin.Context) {
+	// Parse request ID
+	idStr := c.Param("id")
+	requestID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request ID",
+		})
+		return
+	}
+
+	// Parse request body
+	var req usecases.CompleteWorkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.logger.Warnf("Invalid complete work request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request data: " + err.Error(),
+		})
+		return
+	}
+
+	// Get user from context
+	userID, _ := middleware.GetCurrentUserID(c)
+	userRole, _ := middleware.GetCurrentUserRole(c)
+
+	// Only engineers can complete work
+	if userRole != "engineer" {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "Only engineers can complete work",
+		})
+		return
+	}
+
+	// Complete work through use case
+	repairHistory, err := h.requestUseCase.CompleteWork(c.Request.Context(), requestID, &req, userID, userRole)
+	if err != nil {
+		h.logger.Errorf("Failed to complete work for request %d: %v", requestID, err)
+		c.JSON(http.StatusInternalServerError, Response{
+			Success: false,
+			Error:   "Failed to complete work: " + err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"success":        true,
+		"message":        "Work completed successfully",
+		"repair_history": repairHistory,
+	})
+}

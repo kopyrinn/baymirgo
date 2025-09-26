@@ -2,12 +2,74 @@ package usecases
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"mime/multipart"
+	"strings"
 	"time"
 
 	"github.com/Olzzhas/baimir-go/internal/entities"
 )
+
+// CompleteWorkRequest represents request to complete work on a repair request
+type CompleteWorkRequest struct {
+	Issues           string   `json:"issues" validate:"required"`
+	Resolution       string   `json:"resolution" validate:"required"`
+	WorkPerformed    string   `json:"work_performed" validate:"required"`
+	PartsUsed        []string `json:"parts_used"`
+	ActualDuration   int      `json:"actual_duration" validate:"required,min=1"`
+	Cost             float64  `json:"cost" validate:"required,min=0"`
+	Attachments      []string `json:"attachments"`
+	QualityRating    *int     `json:"quality_rating,omitempty" validate:"omitempty,min=1,max=5"`
+	CustomerFeedback string   `json:"customer_feedback"`
+}
+
+// Validate validates complete work request
+func (r *CompleteWorkRequest) Validate() error {
+	if strings.TrimSpace(r.Issues) == "" {
+		return fmt.Errorf("issues description is required")
+	}
+	if len(r.Issues) < 10 {
+		return fmt.Errorf("issues description must be at least 10 characters")
+	}
+	if len(r.Issues) > 2000 {
+		return fmt.Errorf("issues description must be at most 2000 characters")
+	}
+
+	if strings.TrimSpace(r.Resolution) == "" {
+		return fmt.Errorf("resolution description is required")
+	}
+	if len(r.Resolution) < 10 {
+		return fmt.Errorf("resolution description must be at least 10 characters")
+	}
+	if len(r.Resolution) > 2000 {
+		return fmt.Errorf("resolution description must be at most 2000 characters")
+	}
+
+	if strings.TrimSpace(r.WorkPerformed) == "" {
+		return fmt.Errorf("work performed description is required")
+	}
+	if len(r.WorkPerformed) < 10 {
+		return fmt.Errorf("work performed description must be at least 10 characters")
+	}
+	if len(r.WorkPerformed) > 2000 {
+		return fmt.Errorf("work performed description must be at most 2000 characters")
+	}
+
+	if r.ActualDuration <= 0 {
+		return fmt.Errorf("actual duration must be positive")
+	}
+
+	if r.Cost < 0 {
+		return fmt.Errorf("cost cannot be negative")
+	}
+
+	if r.QualityRating != nil && (*r.QualityRating < 1 || *r.QualityRating > 5) {
+		return fmt.Errorf("quality rating must be between 1 and 5")
+	}
+
+	return nil
+}
 
 // AuthUseCase defines the interface for authentication operations
 type AuthUseCase interface {
@@ -45,6 +107,7 @@ type RequestUseCase interface {
 	List(ctx context.Context, limit, offset int) ([]*entities.Request, error)
 	ListByCustomer(ctx context.Context, customerID int64, limit, offset int) ([]*entities.Request, error)
 	ListByStatus(ctx context.Context, status entities.RequestStatus, limit, offset int) ([]*entities.Request, error)
+	CompleteWork(ctx context.Context, requestID int64, req *CompleteWorkRequest, userID int64, userRole string) (*entities.RepairHistory, error)
 }
 
 // OfferUseCase defines the interface for offer operations
@@ -59,6 +122,7 @@ type OfferUseCase interface {
 	ListOffers(ctx context.Context, filter entities.OfferFilter, userID int64, userRole string) ([]*entities.Offer, int64, error)
 	GetOffersByRequest(ctx context.Context, requestID int64, userID int64, userRole string) ([]*entities.Offer, error)
 	GetOffersByEngineer(ctx context.Context, engineerID int64, userID int64, userRole string) ([]*entities.Offer, error)
+	GetOffersByEngineerWithDetails(ctx context.Context, engineerID int64, userID int64, userRole string) ([]*entities.Offer, error)
 
 	// Status operations
 	AcceptOffer(ctx context.Context, offerID int64, userID int64) error
@@ -118,6 +182,10 @@ type MessageUseCase interface {
 	// Statistics and utilities
 	GetMessageStats(ctx context.Context, requestID *int64, userID int64, userRole string) (map[string]int64, error)
 	CreateSystemMessage(ctx context.Context, requestID int64, content string) (*entities.Message, error)
+
+	// Conversations
+	GetMyConversations(ctx context.Context, userID int64, userRole string, limit, offset int64) ([]*entities.Conversation, error)
+	GetConversationWithUser(ctx context.Context, requestID int64, interlocutorID int64, userID int64, userRole string, limit, offset int64) ([]*entities.Message, error)
 }
 
 // RepairHistoryUseCase defines the interface for repair history operations

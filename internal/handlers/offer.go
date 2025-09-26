@@ -611,7 +611,7 @@ func (h *OfferHandler) GetOffersByEngineer(c *gin.Context) {
 	})
 }
 
-// GetMyOffers gets offers for the current engineer
+// GetMyOffers gets offers for the current engineer with request and machine details
 func (h *OfferHandler) GetMyOffers(c *gin.Context) {
 	// Get user from context
 	userID, _ := middleware.GetCurrentUserID(c)
@@ -626,10 +626,10 @@ func (h *OfferHandler) GetMyOffers(c *gin.Context) {
 		return
 	}
 
-	// Get offers for current engineer
-	offers, err := h.offerUseCase.GetOffersByEngineer(c.Request.Context(), userID, userID, userRole)
+	// Get offers for current engineer with details
+	offers, err := h.offerUseCase.GetOffersByEngineerWithDetails(c.Request.Context(), userID, userID, userRole)
 	if err != nil {
-		h.logger.Errorf("Failed to get my offers: %v", err)
+		h.logger.Errorf("Failed to get my offers with details: %v", err)
 		c.JSON(http.StatusInternalServerError, Response{
 			Success: false,
 			Error:   "Failed to get offers",

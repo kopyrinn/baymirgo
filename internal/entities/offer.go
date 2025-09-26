@@ -115,8 +115,8 @@ func (o *Offer) CanTransitionTo(newStatus OfferStatus) bool {
 	switch o.Status {
 	case OfferStatusPending:
 		return newStatus == OfferStatusAccepted ||
-			   newStatus == OfferStatusRejected ||
-			   newStatus == OfferStatusWithdrawn
+			newStatus == OfferStatusRejected ||
+			newStatus == OfferStatusWithdrawn
 	case OfferStatusAccepted:
 		return false // Accepted offers cannot be changed
 	case OfferStatusRejected:
@@ -150,15 +150,15 @@ func (o *Offer) IsRejectable() bool {
 
 // OfferFilter represents filters for listing offers
 type OfferFilter struct {
-	RequestID   *int64      `json:"request_id,omitempty"`
-	EngineerID  *int64      `json:"engineer_id,omitempty"`
-	Status      *OfferStatus `json:"status,omitempty"`
-	PriceMin    *float64    `json:"price_min,omitempty"`
-	PriceMax    *float64    `json:"price_max,omitempty"`
-	DateFrom    *time.Time  `json:"date_from,omitempty"`
-	DateTo      *time.Time  `json:"date_to,omitempty"`
-	Limit       int64       `json:"limit,omitempty"`
-	Offset      int64       `json:"offset,omitempty"`
+	RequestID  *int64       `json:"request_id,omitempty"`
+	EngineerID *int64       `json:"engineer_id,omitempty"`
+	Status     *OfferStatus `json:"status,omitempty"`
+	PriceMin   *float64     `json:"price_min,omitempty"`
+	PriceMax   *float64     `json:"price_max,omitempty"`
+	DateFrom   *time.Time   `json:"date_from,omitempty"`
+	DateTo     *time.Time   `json:"date_to,omitempty"`
+	Limit      int64        `json:"limit,omitempty"`
+	Offset     int64        `json:"offset,omitempty"`
 }
 
 // OfferRepository defines the interface for offer data operations
@@ -180,6 +180,7 @@ type OfferRepository interface {
 	// Request and engineer specific operations
 	GetByRequestID(ctx context.Context, requestID int64, limit, offset int64) ([]*Offer, error)
 	GetByEngineerID(ctx context.Context, engineerID int64, limit, offset int64) ([]*Offer, error)
+	GetByEngineerIDWithDetails(ctx context.Context, engineerID int64, limit, offset int64) ([]*Offer, error)
 
 	// Business operations
 	GetPendingOffersForRequest(ctx context.Context, requestID int64) ([]*Offer, error)

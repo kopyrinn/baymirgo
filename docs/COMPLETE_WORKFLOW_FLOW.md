@@ -1,12 +1,28 @@
-# 🔄 Полный Flow: От принятия предложения до завершения с feedback'ом
+# 🔄 Полный Flow: От принятия предложения до завершения с feedback'ом + WebSocket Chat
 
 ## 📋 **Обзор процесса:**
 
-1. **Customer принимает предложение** → Offer статус `ACCEPTED`, Request статус `ACTIVE`
-2. **Engineer выполняет работу** → Общение, загрузка фото процесса
+1. **Customer принимает предложение** → Offer статус `ACCEPTED`, Request статус `ACTIVE` + **Автоматическое системное сообщение**
+2. **Engineer выполняет работу** → Общение через **WebSocket real-time chat**, загрузка фото процесса
 3. **Engineer завершает работу** → Request статус `COMPLETED`
-4. **Customer подтверждает услугу** → Подтверждение качества работы
+4. **Customer подтверждает услугу** → Подтверждение качества работы через **real-time чат**
 5. **Engineer создает Repair History** → Документирование с feedback'ом
+
+## 🆕 **Новые возможности WebSocket Chat:**
+
+### **🤝 Автоматические системные сообщения:**
+- При принятии предложения автоматически отправляется сообщение в чат
+- Уведомляет всех участников о согласовании сделки
+
+### **⚡ Real-time общение:**
+- **Загрузка истории:** REST API (`GET /messages`)
+- **Новые сообщения:** WebSocket real-time
+- **Fallback:** REST API при обрыве WebSocket
+
+### **🔌 WebSocket подключение:**
+- **URL:** `ws://localhost:8080/api/v1/ws/chat/:request_id`
+- **Аутентификация:** JWT токен в заголовке
+- **Авторизация:** Role-based доступ
 
 ---
 
@@ -20,13 +36,39 @@ Authorization: Bearer <customer_token>
 
 ### **Что происходит автоматически:**
 - ✅ Offer ID=5 → статус `ACCEPTED`
-- 🔄 Request → статус `ACTIVE` 
+- 🔄 Request → статус `ACTIVE`
 - ❌ Все остальные offers для этого request → `REJECTED`
+- 🆕 **Автоматически создается системное сообщение в чат:**
+  ```
+  🤝 Сделка согласована! Клиент принял предложение инженера на сумму 300000.00 тенге. Работа может быть начата.
+  ```
+- 🆕 **Сообщение отправляется через WebSocket всем подключенным участникам**
 
 ### **Ответ:**
 ```json
 {
   "message": "Offer accepted successfully"
+}
+```
+
+### **🔌 WebSocket broadcast (автоматически):**
+```json
+{
+  "type": "chat",
+  "request_id": 9,
+  "data": {
+    "id": 124,
+    "request_id": 9,
+    "sender_id": 0,
+    "receiver_id": null,
+    "type": "system",
+    "content": "🤝 Сделка согласована! Клиент принял предложение инженера на сумму 300000.00 тенге. Работа может быть начата.",
+    "attachments": [],
+    "is_read": false,
+    "created_at": "2025-09-23T22:15:30Z",
+    "updated_at": "2025-09-23T22:15:30Z"
+  },
+  "timestamp": 1695504930000
 }
 ```
 
@@ -45,7 +87,40 @@ curl -H "Authorization: Bearer $CUSTOMER_TOKEN" \
 
 ## 🔧 **Шаг 2: Engineer выполняет работу**
 
-### **2.1 Общение с клиентом:**
+### **🆕 2.0 Подключение к WebSocket чату:**
+```javascript
+// Подключение к real-time чату
+const ws = new WebSocket('ws://localhost:8080/api/v1/ws/chat/9', [], {
+  headers: { 'Authorization': 'Bearer engineer_token' }
+});
+
+// Загрузка истории сообщений через REST
+const history = await fetch('/api/v1/requests/9/messages?limit=50&offset=0', {
+  headers: { 'Authorization': 'Bearer engineer_token' }
+});
+
+// Обработка real-time сообщений
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  if (message.type === 'chat') {
+    displayNewMessage(message.data);
+  }
+};
+```
+
+### **2.1 Общение с клиентом через WebSocket:**
+```javascript
+// Отправка сообщения через WebSocket
+ws.send(JSON.stringify({
+  type: 'chat',
+  data: {
+    content: 'Начинаю работу завтра в 9:00. Подготовьте машину к ремонту.',
+    receiver_id: 1
+  }
+}));
+```
+
+### **2.1.1 Альтернативно через REST API:**
 ```http
 POST /api/v1/messages
 Authorization: Bearer <engineer_token>
@@ -136,7 +211,28 @@ Content-Type: application/json
 
 ## 👍 **Шаг 4: Customer подтверждает оказанную услугу**
 
-### **4.1 Customer проверяет работу и отправляет подтверждение:**
+### **🆕 4.1 Customer подтверждает через WebSocket чат:**
+```javascript
+// Отправка подтверждения через WebSocket
+ws.send(JSON.stringify({
+  type: 'chat',
+  data: {
+    content: 'Спасибо за качественную работу! Машина работает отлично. Подтверждаю выполнение услуги.',
+    receiver_id: 12
+  }
+}));
+
+// Отправка отзыва через WebSocket
+ws.send(JSON.stringify({
+  type: 'chat',
+  data: {
+    content: 'Оценка: 5/5 звезд. Работа выполнена профессионально, в срок. Рекомендую!',
+    receiver_id: 12
+  }
+}));
+```
+
+### **4.2 Альтернативно через REST API:**
 ```http
 POST /api/v1/messages
 Authorization: Bearer <customer_token>
@@ -150,7 +246,7 @@ Content-Type: application/json
 }
 ```
 
-### **4.2 Опционально - Customer может оставить отзыв через сообщения:**
+### **4.3 Отзыв через REST API:**
 ```http
 POST /api/v1/messages
 Authorization: Bearer <customer_token>
@@ -372,3 +468,83 @@ curl -X POST \
 
 echo -e "\n✅ Workflow завершен!"
 ```
+
+---
+
+## 🔌 **WebSocket Real-time Chat Integration**
+
+### **🆕 Новые возможности:**
+
+#### **1. Автоматические системные сообщения:**
+- При принятии предложения автоматически создается системное сообщение
+- Уведомляет всех участников о согласовании сделки
+- Отправляется через WebSocket всем подключенным клиентам
+
+#### **2. Real-time общение:**
+- **Загрузка истории:** `GET /api/v1/requests/:id/messages` (REST)
+- **Новые сообщения:** WebSocket real-time
+- **Fallback:** REST API при обрыве WebSocket
+
+#### **3. WebSocket подключение:**
+```javascript
+// Подключение к чату
+const ws = new WebSocket('ws://localhost:8080/api/v1/ws/chat/9', [], {
+  headers: { 'Authorization': 'Bearer your_token' }
+});
+
+// Обработка сообщений
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  switch(message.type) {
+    case 'chat':
+      displayChatMessage(message.data);
+      break;
+    case 'status':
+      showConnectionStatus(message.data);
+      break;
+  }
+};
+
+// Отправка сообщения
+ws.send(JSON.stringify({
+  type: 'chat',
+  data: {
+    content: 'Привет! Как дела с ремонтом?',
+    receiver_id: null
+  }
+}));
+```
+
+#### **4. WebSocket API endpoints:**
+- `WS /api/v1/ws/chat/:request_id` - Real-time чат
+- `GET /api/v1/ws/stats` - Статистика подключений
+
+#### **5. Hybrid подход (REST + WebSocket):**
+1. **Открытие чата** → Загрузка истории через REST
+2. **Real-time сообщения** → WebSocket
+3. **Fallback** → REST API при проблемах с WebSocket
+
+### **🧪 Тестирование WebSocket:**
+```bash
+# Запустить WebSocket тест
+./test_websocket_chat.sh
+
+# Проверить статистику подключений
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8080/api/v1/ws/stats?request_id=9"
+```
+
+---
+
+## 🎯 **Итоговое состояние системы:**
+
+- ✅ **Request ID=9** → статус `COMPLETED`
+- ✅ **Offer ID=5** → статус `ACCEPTED`
+- ✅ **Repair History** → создана и завершена со статусом `COMPLETED`
+- ✅ **Customer feedback** → сохранен в repair history
+- ✅ **Коммуникация** → полная история сообщений между участниками
+- ✅ **Файлы** → все фото и документы процесса прикреплены
+- 🆕 **WebSocket Chat** → real-time общение с автоматическими системными сообщениями
+- 🆕 **Hybrid подход** → REST + WebSocket для максимальной надежности
+
+**Полный цикл от принятия предложения до документирования завершенного ремонта с feedback'ом клиента + real-time чат реализован!** 🚀

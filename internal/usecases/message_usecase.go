@@ -16,21 +16,25 @@ type MessageUseCaseInterface interface {
 	GetMessage(ctx context.Context, messageID int64, userID int64, userRole string) (*entities.Message, error)
 	UpdateMessage(ctx context.Context, message *entities.Message, userID int64, userRole string) (*entities.Message, error)
 	DeleteMessage(ctx context.Context, messageID int64, userID int64, userRole string) error
-	
+
 	// List and search operations
 	ListMessages(ctx context.Context, filter entities.MessageFilter, userID int64, userRole string) ([]*entities.Message, int64, error)
 	GetRequestMessages(ctx context.Context, requestID int64, userID int64, userRole string, limit, offset int64) ([]*entities.Message, error)
 	GetConversation(ctx context.Context, requestID int64, userID1, userID2 int64, currentUserID int64, userRole string, limit, offset int64) ([]*entities.Message, error)
-	
+
 	// Read status operations
 	MarkMessageAsRead(ctx context.Context, messageID int64, userID int64) error
 	MarkAllMessagesAsRead(ctx context.Context, requestID int64, userID int64) error
 	GetUnreadCount(ctx context.Context, requestID int64, userID int64) (int64, error)
 	GetUnreadMessages(ctx context.Context, userID int64, limit, offset int64) ([]*entities.Message, error)
-	
+
 	// Statistics and utilities
 	GetMessageStats(ctx context.Context, requestID *int64, userID int64, userRole string) (map[string]int64, error)
 	CreateSystemMessage(ctx context.Context, requestID int64, content string) (*entities.Message, error)
+
+	// Conversations
+	GetMyConversations(ctx context.Context, userID int64, userRole string, limit, offset int64) ([]*entities.Conversation, error)
+	GetConversationWithUser(ctx context.Context, requestID int64, interlocutorID int64, userID int64, userRole string, limit, offset int64) ([]*entities.Message, error)
 }
 
 // MessageUseCaseImpl implements MessageUseCaseInterface
@@ -38,7 +42,13 @@ type MessageUseCaseImpl struct {
 	messageRepo entities.MessageRepository
 	requestRepo entities.RequestRepository
 	userRepo    entities.UserRepository
+	wsHub       WebSocketHub
 	logger      *logger.Logger
+}
+
+// WebSocketHub interface for broadcasting messages
+type WebSocketHub interface {
+	BroadcastChatMessage(message *entities.Message)
 }
 
 // NewMessageUseCase creates a new message use case
@@ -52,14 +62,23 @@ func NewMessageUseCase(
 		messageRepo: messageRepo,
 		requestRepo: requestRepo,
 		userRepo:    userRepo,
+		wsHub:       nil, // Will be set later via SetWebSocketHub
 		logger:      logger,
 	}
+}
+
+// SetWebSocketHub sets the WebSocket hub for real-time messaging
+func (uc *MessageUseCaseImpl) SetWebSocketHub(hub WebSocketHub) {
+	uc.wsHub = hub
 }
 
 // CreateMessage creates a new message with business logic validation
 func (uc *MessageUseCaseImpl) CreateMessage(ctx context.Context, message *entities.Message, userID int64, userRole string) (*entities.Message, error) {
 	// Set sender ID and timestamps first
-	message.SenderID = userID
+	// For system messages, preserve SenderID = 0, otherwise use userID
+	if message.Type != entities.MessageTypeSystem {
+		message.SenderID = userID
+	}
 	message.CreatedAt = time.Now()
 	message.UpdatedAt = time.Now()
 	message.IsRead = false
@@ -84,9 +103,9 @@ func (uc *MessageUseCaseImpl) CreateMessage(ctx context.Context, message *entiti
 		return nil, fmt.Errorf("access denied: user cannot send messages to this request")
 	}
 
-	// System messages can only be created by admins or the system itself
-	if message.Type == entities.MessageTypeSystem && userRole != "admin" && userID != 0 {
-		return nil, fmt.Errorf("only admins can create system messages")
+	// System messages can only be created by admins, system role, or as part of business logic (like offer acceptance)
+	if message.Type == entities.MessageTypeSystem && userRole != "admin" && userRole != "system" {
+		return nil, fmt.Errorf("only admins or system can create system messages")
 	}
 
 	// Create the message
@@ -96,7 +115,12 @@ func (uc *MessageUseCaseImpl) CreateMessage(ctx context.Context, message *entiti
 		return nil, fmt.Errorf("failed to create message: %w", err)
 	}
 
-	uc.logger.Infof("Message created successfully: ID=%d, RequestID=%d, SenderID=%d", 
+	// Broadcast message via WebSocket if hub is available
+	if uc.wsHub != nil {
+		uc.wsHub.BroadcastChatMessage(createdMessage)
+	}
+
+	uc.logger.Infof("Message created successfully: ID=%d, RequestID=%d, SenderID=%d",
 		createdMessage.ID, createdMessage.RequestID, createdMessage.SenderID)
 	return createdMessage, nil
 }
@@ -205,6 +229,11 @@ func (uc *MessageUseCaseImpl) DeleteMessage(ctx context.Context, messageID int64
 
 // canAccessRequest checks if user can access a request's messages
 func (uc *MessageUseCaseImpl) canAccessRequest(request *entities.Request, userID int64, userRole string) bool {
+	// System can always access all requests for creating system messages
+	if userRole == "system" || userID == 0 {
+		return true
+	}
+
 	// Admins can access all requests
 	if userRole == "admin" {
 		return true
@@ -389,7 +418,80 @@ func (uc *MessageUseCaseImpl) CreateSystemMessage(ctx context.Context, requestID
 		return nil, fmt.Errorf("failed to create system message: %w", err)
 	}
 
+	// Broadcast system message via WebSocket if hub is available
+	if uc.wsHub != nil {
+		uc.wsHub.BroadcastChatMessage(createdMessage)
+	}
+
 	uc.logger.Infof("System message created successfully: ID=%d, RequestID=%d",
 		createdMessage.ID, createdMessage.RequestID)
 	return createdMessage, nil
+}
+
+// GetMyConversations gets all conversations for the current user
+func (uc *MessageUseCaseImpl) GetMyConversations(ctx context.Context, userID int64, userRole string, limit, offset int64) ([]*entities.Conversation, error) {
+	conversations, err := uc.messageRepo.GetUserConversations(ctx, userID, limit, offset)
+	if err != nil {
+		uc.logger.Errorf("Failed to get conversations for user %d: %v", userID, err)
+		return nil, fmt.Errorf("failed to get conversations: %w", err)
+	}
+
+	// Filter conversations based on user role and access permissions
+	var filteredConversations []*entities.Conversation
+	for _, conv := range conversations {
+		// Check if user has access to this request
+		request, err := uc.requestRepo.GetByID(ctx, conv.RequestID)
+		if err != nil {
+			uc.logger.Warnf("Failed to get request %d for conversation filtering: %v", conv.RequestID, err)
+			continue
+		}
+		if request == nil {
+			continue
+		}
+
+		if uc.canAccessRequest(request, userID, userRole) {
+			filteredConversations = append(filteredConversations, conv)
+		}
+	}
+
+	uc.logger.Infof("Retrieved %d conversations for user %d", len(filteredConversations), userID)
+	return filteredConversations, nil
+}
+
+// GetConversationWithUser gets messages in conversation with specific user for a request
+func (uc *MessageUseCaseImpl) GetConversationWithUser(ctx context.Context, requestID int64, interlocutorID int64, userID int64, userRole string, limit, offset int64) ([]*entities.Message, error) {
+	// Check if request exists and user has access
+	request, err := uc.requestRepo.GetByID(ctx, requestID)
+	if err != nil {
+		uc.logger.Errorf("Failed to get request %d: %v", requestID, err)
+		return nil, fmt.Errorf("failed to get request: %w", err)
+	}
+	if request == nil {
+		return nil, fmt.Errorf("request not found")
+	}
+
+	// Check permissions
+	if !uc.canAccessRequest(request, userID, userRole) {
+		return nil, fmt.Errorf("access denied: user cannot view this conversation")
+	}
+
+	// Verify that interlocutor exists
+	interlocutor, err := uc.userRepo.GetByID(ctx, interlocutorID)
+	if err != nil {
+		uc.logger.Errorf("Failed to get interlocutor %d: %v", interlocutorID, err)
+		return nil, fmt.Errorf("failed to get interlocutor: %w", err)
+	}
+	if interlocutor == nil {
+		return nil, fmt.Errorf("interlocutor not found")
+	}
+
+	// Get conversation messages
+	messages, err := uc.messageRepo.GetConversationMessages(ctx, requestID, userID, interlocutorID, limit, offset)
+	if err != nil {
+		uc.logger.Errorf("Failed to get conversation messages for request %d between users %d and %d: %v", requestID, userID, interlocutorID, err)
+		return nil, fmt.Errorf("failed to get conversation messages: %w", err)
+	}
+
+	uc.logger.Infof("Retrieved %d messages for conversation between users %d and %d in request %d", len(messages), userID, interlocutorID, requestID)
+	return messages, nil
 }

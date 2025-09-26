@@ -68,7 +68,8 @@ func (m *Message) Validate() error {
 		return fmt.Errorf("request ID is required")
 	}
 
-	if m.SenderID <= 0 {
+	// System messages can have SenderID = 0, others require SenderID > 0
+	if m.Type != MessageTypeSystem && m.SenderID <= 0 {
 		return fmt.Errorf("sender ID is required")
 	}
 
@@ -123,16 +124,16 @@ func (m *Message) HasAttachments() bool {
 
 // MessageFilter represents filters for listing messages
 type MessageFilter struct {
-	RequestID   *int64      `json:"request_id,omitempty"`
-	SenderID    *int64      `json:"sender_id,omitempty"`
-	ReceiverID  *int64      `json:"receiver_id,omitempty"`
-	Type        *MessageType `json:"type,omitempty"`
-	IsRead      *bool       `json:"is_read,omitempty"`
-	DateFrom    *time.Time  `json:"date_from,omitempty"`
-	DateTo      *time.Time  `json:"date_to,omitempty"`
-	Search      string      `json:"search,omitempty"` // Search in content
-	Limit       int64       `json:"limit,omitempty"`
-	Offset      int64       `json:"offset,omitempty"`
+	RequestID  *int64       `json:"request_id,omitempty"`
+	SenderID   *int64       `json:"sender_id,omitempty"`
+	ReceiverID *int64       `json:"receiver_id,omitempty"`
+	Type       *MessageType `json:"type,omitempty"`
+	IsRead     *bool        `json:"is_read,omitempty"`
+	DateFrom   *time.Time   `json:"date_from,omitempty"`
+	DateTo     *time.Time   `json:"date_to,omitempty"`
+	Search     string       `json:"search,omitempty"` // Search in content
+	Limit      int64        `json:"limit,omitempty"`
+	Offset     int64        `json:"offset,omitempty"`
 }
 
 // MessageRepository defines the interface for message data operations
@@ -160,6 +161,10 @@ type MessageRepository interface {
 	// Statistics
 	GetMessageStats(ctx context.Context, requestID *int64, userID *int64) (map[string]int64, error)
 	GetLastMessage(ctx context.Context, requestID int64) (*Message, error)
+
+	// Conversations
+	GetUserConversations(ctx context.Context, userID int64, limit, offset int64) ([]*Conversation, error)
+	GetConversationMessages(ctx context.Context, requestID int64, userID int64, interlocutorID int64, limit, offset int64) ([]*Message, error)
 }
 
 // CreateSystemMessage creates a system message for notifications
@@ -187,4 +192,16 @@ type MessageNotification struct {
 	CreatedAt    time.Time   `json:"created_at"`
 	SenderName   string      `json:"sender_name"`
 	RequestTitle string      `json:"request_title"`
+}
+
+// Conversation represents a conversation between users
+type Conversation struct {
+	RequestID        int64     `json:"request_id"`
+	RequestTitle     string    `json:"request_title"`
+	InterlocutorID   int64     `json:"interlocutor_id"`
+	InterlocutorName string    `json:"interlocutor_name"`
+	InterlocutorRole string    `json:"interlocutor_role"`
+	LastMessage      *Message  `json:"last_message,omitempty"`
+	UnreadCount      int64     `json:"unread_count"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
