@@ -44,21 +44,24 @@ func NewRequestHandlerWithFiles(requestUseCase *usecases.RequestUseCaseImpl, mac
 
 // RequestResponse represents request response
 type RequestResponse struct {
-	ID          int64                    `json:"id"`
-	CustomerID  int64                    `json:"customer_id"`
-	MachineID   int64                    `json:"machine_id"`
-	Title       string                   `json:"title"`
-	Description string                   `json:"description"`
-	Status      entities.RequestStatus   `json:"status"`
-	Priority    entities.RequestPriority `json:"priority"`
-	Location    string                   `json:"location"`
-	Attachments []string                 `json:"attachments"`
-	Budget      *float64                 `json:"budget,omitempty"`
-	Deadline    *time.Time               `json:"deadline,omitempty"`
-	CreatedAt   time.Time                `json:"created_at"`
-	UpdatedAt   time.Time                `json:"updated_at"`
-	Customer    *UserResponse            `json:"customer,omitempty"`
-	Machine     *MachineResponse         `json:"machine,omitempty"`
+	ID                       int64                    `json:"id"`
+	CustomerID               int64                    `json:"customer_id"`
+	MachineID                int64                    `json:"machine_id"`
+	TargetEngineerID         *int64                   `json:"target_engineer_id,omitempty"`
+	SourceAvailabilitySlotID *int64                   `json:"source_availability_slot_id,omitempty"`
+	RequestSource            entities.RequestSource   `json:"request_source"`
+	Title                    string                   `json:"title"`
+	Description              string                   `json:"description"`
+	Status                   entities.RequestStatus   `json:"status"`
+	Priority                 entities.RequestPriority `json:"priority"`
+	Location                 string                   `json:"location"`
+	Attachments              []string                 `json:"attachments"`
+	Budget                   *float64                 `json:"budget,omitempty"`
+	Deadline                 *time.Time               `json:"deadline,omitempty"`
+	CreatedAt                time.Time                `json:"created_at"`
+	UpdatedAt                time.Time                `json:"updated_at"`
+	Customer                 *UserResponse            `json:"customer,omitempty"`
+	Machine                  *MachineResponse         `json:"machine,omitempty"`
 }
 
 // RequestListResponse represents paginated request list response
@@ -93,6 +96,32 @@ func convertMachineToResponse(machine *entities.Machine) *MachineResponse {
 		Archived:     machine.Archived,
 		CreatedAt:    machine.CreatedAt,
 		UpdatedAt:    machine.UpdatedAt,
+	}
+}
+
+func convertRequestToResponse(request *entities.Request, machine *MachineResponse) *RequestResponse {
+	if request == nil {
+		return nil
+	}
+
+	return &RequestResponse{
+		ID:                       request.ID,
+		CustomerID:               request.CustomerID,
+		MachineID:                request.MachineID,
+		TargetEngineerID:         request.TargetEngineerID,
+		SourceAvailabilitySlotID: request.SourceAvailabilitySlotID,
+		RequestSource:            request.RequestSource,
+		Title:                    request.Title,
+		Description:              request.Description,
+		Status:                   request.Status,
+		Priority:                 request.Priority,
+		Location:                 request.Location,
+		Attachments:              request.Attachments,
+		Budget:                   request.Budget,
+		Deadline:                 request.Deadline,
+		CreatedAt:                request.CreatedAt,
+		UpdatedAt:                request.UpdatedAt,
+		Machine:                  machine,
 	}
 }
 
@@ -139,21 +168,7 @@ func (h *RequestHandler) CreateRequest(c *gin.Context) {
 
 	// Return created request
 	c.JSON(http.StatusCreated, gin.H{
-		"request": &RequestResponse{
-			ID:          request.ID,
-			CustomerID:  request.CustomerID,
-			MachineID:   request.MachineID,
-			Title:       request.Title,
-			Description: request.Description,
-			Status:      request.Status,
-			Priority:    request.Priority,
-			Location:    request.Location,
-			Attachments: request.Attachments,
-			Budget:      request.Budget,
-			Deadline:    request.Deadline,
-			CreatedAt:   request.CreatedAt,
-			UpdatedAt:   request.UpdatedAt,
-		},
+		"request": convertRequestToResponse(request, nil),
 		"message": "Request created successfully",
 	})
 }
@@ -250,16 +265,35 @@ func (h *RequestHandler) CreateRequestWithFiles(c *gin.Context) {
 		}
 	}
 
+	var targetEngineerID *int64
+	if targetEngineerIDStr := c.PostForm("target_engineer_id"); targetEngineerIDStr != "" {
+		if parsedTargetEngineerID, err := strconv.ParseInt(targetEngineerIDStr, 10, 64); err == nil {
+			targetEngineerID = &parsedTargetEngineerID
+		}
+	}
+
+	var sourceAvailabilitySlotID *int64
+	if sourceAvailabilitySlotIDStr := c.PostForm("source_availability_slot_id"); sourceAvailabilitySlotIDStr != "" {
+		if parsedSlotID, err := strconv.ParseInt(sourceAvailabilitySlotIDStr, 10, 64); err == nil {
+			sourceAvailabilitySlotID = &parsedSlotID
+		}
+	}
+
+	requestSource := entities.RequestSource(strings.TrimSpace(c.PostForm("request_source")))
+
 	// Create request first
 	req := usecases.CreateRequestRequest{
-		CustomerID:  userID,
-		MachineID:   machineID,
-		Title:       title,
-		Description: description,
-		Priority:    entities.RequestPriority(priority),
-		Location:    location,
-		Budget:      budget,
-		Deadline:    deadline,
+		CustomerID:               userID,
+		MachineID:                machineID,
+		TargetEngineerID:         targetEngineerID,
+		SourceAvailabilitySlotID: sourceAvailabilitySlotID,
+		RequestSource:            requestSource,
+		Title:                    title,
+		Description:              description,
+		Priority:                 entities.RequestPriority(priority),
+		Location:                 location,
+		Budget:                   budget,
+		Deadline:                 deadline,
 	}
 
 	// Create request
@@ -308,21 +342,7 @@ func (h *RequestHandler) CreateRequestWithFiles(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"request": &RequestResponse{
-			ID:          createdRequest.ID,
-			CustomerID:  createdRequest.CustomerID,
-			MachineID:   createdRequest.MachineID,
-			Title:       createdRequest.Title,
-			Description: createdRequest.Description,
-			Status:      createdRequest.Status,
-			Priority:    createdRequest.Priority,
-			Location:    createdRequest.Location,
-			Attachments: createdRequest.Attachments,
-			Budget:      createdRequest.Budget,
-			Deadline:    createdRequest.Deadline,
-			CreatedAt:   createdRequest.CreatedAt,
-			UpdatedAt:   createdRequest.UpdatedAt,
-		},
+		"request":        convertRequestToResponse(createdRequest, nil),
 		"message":        "Request created successfully",
 		"uploaded_files": uploadedFiles,
 		"files_count":    len(uploadedFiles),
@@ -365,23 +385,7 @@ func (h *RequestHandler) GetRequest(c *gin.Context) {
 	}
 
 	// Return request
-	c.JSON(http.StatusOK, gin.H{
-		"request": &RequestResponse{
-			ID:          request.ID,
-			CustomerID:  request.CustomerID,
-			MachineID:   request.MachineID,
-			Title:       request.Title,
-			Description: request.Description,
-			Status:      request.Status,
-			Priority:    request.Priority,
-			Location:    request.Location,
-			Attachments: request.Attachments,
-			Budget:      request.Budget,
-			Deadline:    request.Deadline,
-			CreatedAt:   request.CreatedAt,
-			UpdatedAt:   request.UpdatedAt,
-		},
-	})
+	c.JSON(http.StatusOK, gin.H{"request": convertRequestToResponse(request, nil)})
 }
 
 // UpdateRequest handles PUT /requests/:id
@@ -442,21 +446,7 @@ func (h *RequestHandler) UpdateRequest(c *gin.Context) {
 
 	// Return updated request
 	c.JSON(http.StatusOK, gin.H{
-		"request": &RequestResponse{
-			ID:          request.ID,
-			CustomerID:  request.CustomerID,
-			MachineID:   request.MachineID,
-			Title:       request.Title,
-			Description: request.Description,
-			Status:      request.Status,
-			Priority:    request.Priority,
-			Location:    request.Location,
-			Attachments: request.Attachments,
-			Budget:      request.Budget,
-			Deadline:    request.Deadline,
-			CreatedAt:   request.CreatedAt,
-			UpdatedAt:   request.UpdatedAt,
-		},
+		"request": convertRequestToResponse(request, nil),
 		"message": "Request updated successfully",
 	})
 }
@@ -538,8 +528,10 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 	customerIDStr := c.Query("customer_id")
 	machineIDStr := c.Query("machine_id")
+	targetEngineerIDStr := c.Query("target_engineer_id")
 	statusStr := c.Query("status")
 	priorityStr := c.Query("priority")
+	requestSourceStr := strings.TrimSpace(c.Query("request_source"))
 	search := c.Query("search")
 	dateFromStr := c.Query("date_from")
 	dateToStr := c.Query("date_to")
@@ -552,7 +544,7 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 	}
 
 	// Parse filters
-	var customerID, machineID *int64
+	var customerID, machineID, targetEngineerID *int64
 	if customerIDStr != "" {
 		if id, err := strconv.ParseInt(customerIDStr, 10, 64); err == nil {
 			customerID = &id
@@ -561,6 +553,11 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 	if machineIDStr != "" {
 		if id, err := strconv.ParseInt(machineIDStr, 10, 64); err == nil {
 			machineID = &id
+		}
+	}
+	if targetEngineerIDStr != "" {
+		if id, err := strconv.ParseInt(targetEngineerIDStr, 10, 64); err == nil {
+			targetEngineerID = &id
 		}
 	}
 
@@ -580,6 +577,14 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 		}
 	}
 
+	var requestSource *entities.RequestSource
+	if requestSourceStr != "" {
+		source := entities.RequestSource(requestSourceStr)
+		if source.IsValid() {
+			requestSource = &source
+		}
+	}
+
 	var dateFrom, dateTo *time.Time
 	if dateFromStr != "" {
 		if parsed, err := time.Parse("2006-01-02", dateFromStr); err == nil {
@@ -594,15 +599,17 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 
 	// Create filter
 	filter := entities.RequestFilter{
-		CustomerID: customerID,
-		MachineID:  machineID,
-		Status:     status,
-		Priority:   priority,
-		Search:     search,
-		DateFrom:   dateFrom,
-		DateTo:     dateTo,
-		Limit:      int64(pageSize),
-		Offset:     int64((page - 1) * pageSize),
+		CustomerID:       customerID,
+		MachineID:        machineID,
+		TargetEngineerID: targetEngineerID,
+		Status:           status,
+		Priority:         priority,
+		RequestSource:    requestSource,
+		Search:           search,
+		DateFrom:         dateFrom,
+		DateTo:           dateTo,
+		Limit:            int64(pageSize),
+		Offset:           int64((page - 1) * pageSize),
 	}
 
 	// Get user from context
@@ -635,22 +642,7 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 			}
 		}
 
-		requestResponses[i] = &RequestResponse{
-			ID:          request.ID,
-			CustomerID:  request.CustomerID,
-			MachineID:   request.MachineID,
-			Title:       request.Title,
-			Description: request.Description,
-			Status:      request.Status,
-			Priority:    request.Priority,
-			Location:    request.Location,
-			Attachments: request.Attachments,
-			Budget:      request.Budget,
-			Deadline:    request.Deadline,
-			CreatedAt:   request.CreatedAt,
-			UpdatedAt:   request.UpdatedAt,
-			Machine:     machineResponse,
-		}
+		requestResponses[i] = convertRequestToResponse(request, machineResponse)
 	}
 
 	totalPages := int((total + int64(pageSize) - 1) / int64(pageSize))
@@ -721,22 +713,7 @@ func (h *RequestHandler) GetRequestsByStatus(c *gin.Context) {
 			}
 		}
 
-		requestResponses[i] = &RequestResponse{
-			ID:          request.ID,
-			CustomerID:  request.CustomerID,
-			MachineID:   request.MachineID,
-			Title:       request.Title,
-			Description: request.Description,
-			Status:      request.Status,
-			Priority:    request.Priority,
-			Location:    request.Location,
-			Attachments: request.Attachments,
-			Budget:      request.Budget,
-			Deadline:    request.Deadline,
-			CreatedAt:   request.CreatedAt,
-			UpdatedAt:   request.UpdatedAt,
-			Machine:     machineResponse,
-		}
+		requestResponses[i] = convertRequestToResponse(request, machineResponse)
 	}
 
 	c.JSON(http.StatusOK, gin.H{

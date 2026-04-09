@@ -2,6 +2,8 @@ package middleware
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/pkg/auth"
@@ -11,25 +13,41 @@ import (
 // AuthMiddleware creates authentication middleware
 func AuthMiddleware(jwtManager *auth.JWTManager, logger *logger.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Get Authorization header
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
+		authHeader := strings.TrimSpace(c.GetHeader("Authorization"))
+		tokenString := ""
+
+		switch {
+		case authHeader != "":
+			var err error
+			tokenString, err = auth.ExtractTokenFromHeader(authHeader)
+			if err != nil {
+				logger.Warnf("Invalid authorization header: %v", err)
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"error":   "unauthorized",
+					"message": "Invalid authorization header format",
+				})
+				c.Abort()
+				return
+			}
+		case isWebSocketUpgrade(c):
+			tokenString = strings.TrimSpace(c.Query("token"))
+			if tokenString == "" {
+				tokenString = strings.TrimSpace(c.Query("access_token"))
+			}
+			if tokenString == "" {
+				logger.Warn("Missing websocket token")
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"error":   "unauthorized",
+					"message": "Authorization header or websocket token is required",
+				})
+				c.Abort()
+				return
+			}
+		default:
 			logger.Warn("Missing authorization header")
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"error":   "unauthorized",
 				"message": "Authorization header is required",
-			})
-			c.Abort()
-			return
-		}
-
-		// Extract token from header
-		tokenString, err := auth.ExtractTokenFromHeader(authHeader)
-		if err != nil {
-			logger.Warnf("Invalid authorization header: %v", err)
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error":   "unauthorized",
-				"message": "Invalid authorization header format",
 			})
 			c.Abort()
 			return
@@ -69,6 +87,10 @@ func AuthMiddleware(jwtManager *auth.JWTManager, logger *logger.Logger) gin.Hand
 
 		c.Next()
 	}
+}
+
+func isWebSocketUpgrade(c *gin.Context) bool {
+	return strings.EqualFold(strings.TrimSpace(c.GetHeader("Upgrade")), "websocket")
 }
 
 // RequireRole creates role-based authorization middleware
@@ -169,8 +191,8 @@ func RequireOwnershipOrRole(roles ...string) gin.HandlerFunc {
 
 		if resourceUserID != "" {
 			// Convert to int64 for comparison
-			if resourceUserID == string(rune(userIDInt64)) || 
-			   resourceUserID == "me" { // special case for current user
+			if resourceUserID == strconv.FormatInt(userIDInt64, 10) ||
+				resourceUserID == "me" { // special case for current user
 				c.Next()
 				return
 			}

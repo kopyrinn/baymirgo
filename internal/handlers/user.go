@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/entities"
@@ -34,6 +35,39 @@ type UserListResponse struct {
 	TotalPages int             `json:"total_pages"`
 }
 
+// PublicEngineerProfileResponse represents a safe public engineer profile for customers
+type PublicEngineerProfileResponse struct {
+	ID               int64     `json:"id"`
+	Name             string    `json:"name"`
+	Surname          string    `json:"surname"`
+	Role             string    `json:"role"`
+	CompanyName      string    `json:"company_name"`
+	ExperienceYears  int       `json:"experience_years"`
+	Specialization   string    `json:"specialization"`
+	PrimaryEquipment string    `json:"primary_equipment"`
+	WorkTypes        string    `json:"work_types"`
+	KnownMachines    string    `json:"known_machines"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+func buildPublicEngineerProfileResponse(user *entities.User) *PublicEngineerProfileResponse {
+	return &PublicEngineerProfileResponse{
+		ID:               user.ID,
+		Name:             user.Name,
+		Surname:          user.Surname,
+		Role:             user.Role,
+		CompanyName:      user.CompanyName,
+		ExperienceYears:  user.ExperienceYears,
+		Specialization:   user.Specialization,
+		PrimaryEquipment: user.PrimaryEquipment,
+		WorkTypes:        user.WorkTypes,
+		KnownMachines:    user.KnownMachines,
+		CreatedAt:        user.CreatedAt,
+		UpdatedAt:        user.UpdatedAt,
+	}
+}
+
 // CreateUser handles POST /users
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	var req usecases.CreateUserRequest
@@ -59,13 +93,20 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	// Return created user
 	c.JSON(http.StatusCreated, gin.H{
 		"user": &UserResponse{
-			ID:       user.ID,
-			Name:     user.Name,
-			Surname:  user.Surname,
-			Email:    user.Email,
-			Phone:    user.Phone,
-			Role:     user.Role,
-			CreatedAt: user.CreatedAt,
+			ID:               user.ID,
+			Name:             user.Name,
+			Surname:          user.Surname,
+			Email:            user.Email,
+			Phone:            user.Phone,
+			Role:             user.Role,
+			CompanyName:      user.CompanyName,
+			ExperienceYears:  user.ExperienceYears,
+			Specialization:   user.Specialization,
+			PrimaryEquipment: user.PrimaryEquipment,
+			WorkTypes:        user.WorkTypes,
+			KnownMachines:    user.KnownMachines,
+			CreatedAt:        user.CreatedAt,
+			UpdatedAt:        user.UpdatedAt,
 		},
 		"message": "User created successfully",
 	})
@@ -122,14 +163,52 @@ func (h *UserHandler) GetUser(c *gin.Context) {
 	// Return user
 	c.JSON(http.StatusOK, gin.H{
 		"user": &UserResponse{
-			ID:       user.ID,
-			Name:     user.Name,
-			Surname:  user.Surname,
-			Email:    user.Email,
-			Phone:    user.Phone,
-			Role:     user.Role,
-			CreatedAt: user.CreatedAt,
+			ID:               user.ID,
+			Name:             user.Name,
+			Surname:          user.Surname,
+			Email:            user.Email,
+			Phone:            user.Phone,
+			Role:             user.Role,
+			CompanyName:      user.CompanyName,
+			ExperienceYears:  user.ExperienceYears,
+			Specialization:   user.Specialization,
+			PrimaryEquipment: user.PrimaryEquipment,
+			WorkTypes:        user.WorkTypes,
+			KnownMachines:    user.KnownMachines,
+			CreatedAt:        user.CreatedAt,
+			UpdatedAt:        user.UpdatedAt,
 		},
+	})
+}
+
+// GetPublicEngineerProfile handles GET /engineers/:id/profile
+func (h *UserHandler) GetPublicEngineerProfile(c *gin.Context) {
+	engineerID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{Success: false,
+			Error: "Invalid engineer ID",
+		})
+		return
+	}
+
+	engineer, err := h.userUseCase.GetUserByID(c.Request.Context(), engineerID)
+	if err != nil || engineer == nil {
+		h.logger.Errorf("Failed to get engineer %d: %v", engineerID, err)
+		c.JSON(http.StatusNotFound, Response{Success: false,
+			Error: "Engineer not found",
+		})
+		return
+	}
+
+	if engineer.Role != string(entities.RoleEngineer) {
+		c.JSON(http.StatusNotFound, Response{Success: false,
+			Error: "Engineer not found",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"engineer": buildPublicEngineerProfileResponse(engineer),
 	})
 }
 
@@ -202,13 +281,20 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	// Return updated user
 	c.JSON(http.StatusOK, gin.H{
 		"user": &UserResponse{
-			ID:       user.ID,
-			Name:     user.Name,
-			Surname:  user.Surname,
-			Email:    user.Email,
-			Phone:    user.Phone,
-			Role:     user.Role,
-			CreatedAt: user.CreatedAt,
+			ID:               user.ID,
+			Name:             user.Name,
+			Surname:          user.Surname,
+			Email:            user.Email,
+			Phone:            user.Phone,
+			Role:             user.Role,
+			CompanyName:      user.CompanyName,
+			ExperienceYears:  user.ExperienceYears,
+			Specialization:   user.Specialization,
+			PrimaryEquipment: user.PrimaryEquipment,
+			WorkTypes:        user.WorkTypes,
+			KnownMachines:    user.KnownMachines,
+			CreatedAt:        user.CreatedAt,
+			UpdatedAt:        user.UpdatedAt,
 		},
 		"message": "User updated successfully",
 	})
@@ -304,13 +390,20 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 	userResponses := make([]*UserResponse, len(users))
 	for i, user := range users {
 		userResponses[i] = &UserResponse{
-			ID:       user.ID,
-			Name:     user.Name,
-			Surname:  user.Surname,
-			Email:    user.Email,
-			Phone:    user.Phone,
-			Role:     user.Role,
-			CreatedAt: user.CreatedAt,
+			ID:               user.ID,
+			Name:             user.Name,
+			Surname:          user.Surname,
+			Email:            user.Email,
+			Phone:            user.Phone,
+			Role:             user.Role,
+			CompanyName:      user.CompanyName,
+			ExperienceYears:  user.ExperienceYears,
+			Specialization:   user.Specialization,
+			PrimaryEquipment: user.PrimaryEquipment,
+			WorkTypes:        user.WorkTypes,
+			KnownMachines:    user.KnownMachines,
+			CreatedAt:        user.CreatedAt,
+			UpdatedAt:        user.UpdatedAt,
 		}
 	}
 

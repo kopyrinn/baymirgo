@@ -89,16 +89,15 @@ func (h *WebSocketHandler) HandleWebSocket(c *gin.Context) {
 	}
 
 	// Check if user has access to this request
-	request, err := h.requestUseCase.GetRequestByID(c.Request.Context(), requestID)
+	_, err = h.requestUseCase.GetRequestByID(c.Request.Context(), requestID)
 	if err != nil {
 		h.logger.Errorf("User %d cannot access request %d: %v", userID.(int64), requestID, err)
 		c.JSON(http.StatusForbidden, gin.H{"error": "Request not found"})
 		return
 	}
 
-	// Check permissions based on user role
-	if userRole.(string) == "customer" && request.CustomerID != userID.(int64) {
-		h.logger.Errorf("Customer %d cannot access request %d (owner: %d)", userID.(int64), requestID, request.CustomerID)
+	if _, err := h.messageUseCase.GetRequestMessages(c.Request.Context(), requestID, userID.(int64), userRole.(string), 1, 0); err != nil {
+		h.logger.Errorf("User %d cannot access websocket for request %d: %v", userID.(int64), requestID, err)
 		c.JSON(http.StatusForbidden, gin.H{"error": "Access denied to this request"})
 		return
 	}

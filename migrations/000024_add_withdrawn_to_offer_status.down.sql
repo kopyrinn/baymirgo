@@ -1,0 +1,2 @@
+-- Note: PostgreSQL does not support removing enum values directly
+-- To rollback, recreate the enum without 'withdrawn'

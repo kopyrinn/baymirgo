@@ -31,11 +31,11 @@ WORKDIR /root/
 # Copy the binary from builder stage
 COPY --from=builder /app/main .
 
+# Copy local QA client
+COPY --from=builder /app/test_websocket_client.html ./test_websocket_client.html
+
 # Copy migrations
 COPY --from=builder /app/migrations ./migrations
-
-# Copy any config files if they exist
-COPY --from=builder /app/configs ./configs
 
 # Create necessary directories
 RUN mkdir -p /tmp/uploads

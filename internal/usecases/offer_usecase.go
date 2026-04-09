@@ -38,6 +38,7 @@ type OfferUseCaseImpl struct {
 	requestRepo    entities.RequestRepository
 	userRepo       entities.UserRepository
 	messageUseCase MessageUseCaseInterface
+	notificationUseCase NotificationUseCase
 	logger         *logger.Logger
 }
 
@@ -47,14 +48,16 @@ func NewOfferUseCase(
 	requestRepo entities.RequestRepository,
 	userRepo entities.UserRepository,
 	messageUseCase MessageUseCaseInterface,
+	notificationUseCase NotificationUseCase,
 	logger *logger.Logger,
 ) OfferUseCaseInterface {
 	return &OfferUseCaseImpl{
-		offerRepo:      offerRepo,
-		requestRepo:    requestRepo,
-		userRepo:       userRepo,
-		messageUseCase: messageUseCase,
-		logger:         logger,
+		offerRepo:           offerRepo,
+		requestRepo:         requestRepo,
+		userRepo:            userRepo,
+		messageUseCase:      messageUseCase,
+		notificationUseCase: notificationUseCase,
+		logger:              logger,
 	}
 }
 
@@ -113,6 +116,12 @@ func (uc *OfferUseCaseImpl) CreateOffer(ctx context.Context, offer *entities.Off
 
 	uc.logger.Infof("Offer created: ID=%d, RequestID=%d, EngineerID=%d, Price=%.2f",
 		createdOffer.ID, createdOffer.RequestID, createdOffer.EngineerID, createdOffer.Price)
+
+	if uc.notificationUseCase != nil {
+		if err := uc.notificationUseCase.NotifyOfferReceived(ctx, createdOffer); err != nil {
+			uc.logger.Warnf("Failed to create notification for offer %d: %v", createdOffer.ID, err)
+		}
+	}
 
 	return createdOffer, nil
 }
@@ -429,6 +438,7 @@ func (uc *OfferUseCaseImpl) AcceptOffer(ctx context.Context, offerID int64, user
 	if err := uc.offerRepo.UpdateStatus(ctx, offerID, entities.OfferStatusAccepted); err != nil {
 		return fmt.Errorf("failed to accept offer: %w", err)
 	}
+	offer.Status = entities.OfferStatusAccepted
 
 	// Reject all other pending offers for this request
 	if err := uc.offerRepo.RejectAllOtherOffers(ctx, offer.RequestID, offerID); err != nil {
@@ -472,6 +482,13 @@ func (uc *OfferUseCaseImpl) AcceptOffer(ctx context.Context, offerID int64, user
 	}
 
 	uc.logger.Infof("Offer accepted: ID=%d, RequestID=%d, EngineerID=%d", offerID, offer.RequestID, offer.EngineerID)
+
+	if uc.notificationUseCase != nil {
+		if err := uc.notificationUseCase.NotifyOfferAccepted(ctx, offer); err != nil {
+			uc.logger.Warnf("Failed to create acceptance notification for offer %d: %v", offerID, err)
+		}
+	}
+
 	return nil
 }
 

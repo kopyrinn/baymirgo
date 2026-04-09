@@ -29,12 +29,18 @@ func NewAuthHandler(userRepo entities.UserRepository, jwtManager *auth.JWTManage
 
 // RegisterRequest represents user registration request
 type RegisterRequest struct {
-	Name     string `json:"name" binding:"required,min=2,max=100"`
-	Surname  string `json:"surname" binding:"required,min=2,max=100"`
-	Email    string `json:"email" binding:"required,email"`
-	Phone    string `json:"phone" binding:"required,min=10,max=20"`
-	Password string `json:"password" binding:"required,min=8"`
-	Role     string `json:"role" binding:"required,oneof=customer engineer admin"`
+	Name             string `json:"name" binding:"required,min=2,max=100"`
+	Surname          string `json:"surname" binding:"required,min=2,max=100"`
+	Email            string `json:"email" binding:"required,email"`
+	Phone            string `json:"phone" binding:"required,min=10,max=20"`
+	Password         string `json:"password" binding:"required,min=8"`
+	Role             string `json:"role" binding:"required,oneof=customer engineer admin"`
+	CompanyName      string `json:"company_name"`
+	ExperienceYears  int    `json:"experience_years"`
+	Specialization   string `json:"specialization"`
+	PrimaryEquipment string `json:"primary_equipment"`
+	WorkTypes        string `json:"work_types"`
+	KnownMachines    string `json:"known_machines"`
 }
 
 // LoginRequest represents user login request
@@ -52,13 +58,20 @@ type AuthResponse struct {
 
 // UserResponse represents user data in response
 type UserResponse struct {
-	ID       int64     `json:"id"`
-	Name     string    `json:"name"`
-	Surname  string    `json:"surname"`
-	Email    string    `json:"email"`
-	Phone    string    `json:"phone"`
-	Role     string    `json:"role"`
-	CreatedAt time.Time `json:"created_at"`
+	ID               int64     `json:"id"`
+	Name             string    `json:"name"`
+	Surname          string    `json:"surname"`
+	Email            string    `json:"email"`
+	Phone            string    `json:"phone"`
+	Role             string    `json:"role"`
+	CompanyName      string    `json:"company_name"`
+	ExperienceYears  int       `json:"experience_years"`
+	Specialization   string    `json:"specialization"`
+	PrimaryEquipment string    `json:"primary_equipment"`
+	WorkTypes        string    `json:"work_types"`
+	KnownMachines    string    `json:"known_machines"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 // Register handles user registration
@@ -116,14 +129,20 @@ func (h *AuthHandler) Register(c *gin.Context) {
 
 	// Create user entity
 	user := &entities.User{
-		Name:         req.Name,
-		Surname:      req.Surname,
-		Email:        req.Email,
-		Phone:        req.Phone,
-		Role:         req.Role,
-		PasswordHash: hashedPassword,
-		CreatedAt:    time.Now(),
-		UpdatedAt:    time.Now(),
+		Name:             req.Name,
+		Surname:          req.Surname,
+		Email:            req.Email,
+		Phone:            req.Phone,
+		Role:             req.Role,
+		CompanyName:      req.CompanyName,
+		ExperienceYears:  req.ExperienceYears,
+		Specialization:   req.Specialization,
+		PrimaryEquipment: req.PrimaryEquipment,
+		WorkTypes:        req.WorkTypes,
+		KnownMachines:    req.KnownMachines,
+		PasswordHash:     hashedPassword,
+		CreatedAt:        time.Now(),
+		UpdatedAt:        time.Now(),
 	}
 
 	// Validate user entity
@@ -162,13 +181,20 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	// Return success response
 	c.JSON(http.StatusCreated, AuthResponse{
 		User: &UserResponse{
-			ID:       createdUser.ID,
-			Name:     createdUser.Name,
-			Surname:  createdUser.Surname,
-			Email:    createdUser.Email,
-			Phone:    createdUser.Phone,
-			Role:     createdUser.Role,
-			CreatedAt: createdUser.CreatedAt,
+			ID:               createdUser.ID,
+			Name:             createdUser.Name,
+			Surname:          createdUser.Surname,
+			Email:            createdUser.Email,
+			Phone:            createdUser.Phone,
+			Role:             createdUser.Role,
+			CompanyName:      createdUser.CompanyName,
+			ExperienceYears:  createdUser.ExperienceYears,
+			Specialization:   createdUser.Specialization,
+			PrimaryEquipment: createdUser.PrimaryEquipment,
+			WorkTypes:        createdUser.WorkTypes,
+			KnownMachines:    createdUser.KnownMachines,
+			CreatedAt:        createdUser.CreatedAt,
+			UpdatedAt:        createdUser.UpdatedAt,
 		},
 		TokenPair: tokenPair,
 		Message:   "User registered successfully",
@@ -224,13 +250,20 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	// Return success response
 	c.JSON(http.StatusOK, AuthResponse{
 		User: &UserResponse{
-			ID:       user.ID,
-			Name:     user.Name,
-			Surname:  user.Surname,
-			Email:    user.Email,
-			Phone:    user.Phone,
-			Role:     user.Role,
-			CreatedAt: user.CreatedAt,
+			ID:               user.ID,
+			Name:             user.Name,
+			Surname:          user.Surname,
+			Email:            user.Email,
+			Phone:            user.Phone,
+			Role:             user.Role,
+			CompanyName:      user.CompanyName,
+			ExperienceYears:  user.ExperienceYears,
+			Specialization:   user.Specialization,
+			PrimaryEquipment: user.PrimaryEquipment,
+			WorkTypes:        user.WorkTypes,
+			KnownMachines:    user.KnownMachines,
+			CreatedAt:        user.CreatedAt,
+			UpdatedAt:        user.UpdatedAt,
 		},
 		TokenPair: tokenPair,
 		Message:   "Login successful",
@@ -320,13 +353,20 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 	// Return user profile
 	c.JSON(http.StatusOK, gin.H{
 		"user": UserResponse{
-			ID:       user.ID,
-			Name:     user.Name,
-			Surname:  user.Surname,
-			Email:    user.Email,
-			Phone:    user.Phone,
-			Role:     user.Role,
-			CreatedAt: user.CreatedAt,
+			ID:               user.ID,
+			Name:             user.Name,
+			Surname:          user.Surname,
+			Email:            user.Email,
+			Phone:            user.Phone,
+			Role:             user.Role,
+			CompanyName:      user.CompanyName,
+			ExperienceYears:  user.ExperienceYears,
+			Specialization:   user.Specialization,
+			PrimaryEquipment: user.PrimaryEquipment,
+			WorkTypes:        user.WorkTypes,
+			KnownMachines:    user.KnownMachines,
+			CreatedAt:        user.CreatedAt,
+			UpdatedAt:        user.UpdatedAt,
 		},
 	})
 }

@@ -15,19 +15,22 @@ import (
 
 // requestDB represents request data structure for database operations
 type requestDB struct {
-	ID          int64   `db:"id"`
-	CustomerID  int64   `db:"customer_id"`
-	MachineID   int64   `db:"machine_id"`
-	Title       string  `db:"title"`
-	Description string  `db:"description"`
-	Status      string  `db:"status"`
-	Priority    string  `db:"priority"`
-	Location    string  `db:"location"`
-	Attachments string  `db:"attachments"` // JSON string
-	Budget      *float64 `db:"budget"`
-	Deadline    *string `db:"deadline"`
-	CreatedAt   string  `db:"created_at"`
-	UpdatedAt   string  `db:"updated_at"`
+	ID                       int64         `db:"id"`
+	CustomerID               int64         `db:"customer_id"`
+	MachineID                int64         `db:"machine_id"`
+	TargetEngineerID         sql.NullInt64 `db:"target_engineer_id"`
+	SourceAvailabilitySlotID sql.NullInt64 `db:"source_availability_slot_id"`
+	RequestSource            string        `db:"request_source"`
+	Title                    string        `db:"title"`
+	Description              string        `db:"description"`
+	Status                   string        `db:"status"`
+	Priority                 string        `db:"priority"`
+	Location                 string        `db:"location"`
+	Attachments              string        `db:"attachments"` // JSON string
+	Budget                   *float64      `db:"budget"`
+	Deadline                 *string       `db:"deadline"`
+	CreatedAt                string        `db:"created_at"`
+	UpdatedAt                string        `db:"updated_at"`
 }
 
 // RequestRepository implements entities.RequestRepository for PostgreSQL
@@ -66,28 +69,51 @@ func (r *RequestRepository) convertToEntity(dbRequest *requestDB) (*entities.Req
 		}
 	}
 
+	var targetEngineerID *int64
+	if dbRequest.TargetEngineerID.Valid {
+		value := dbRequest.TargetEngineerID.Int64
+		targetEngineerID = &value
+	}
+
+	var sourceAvailabilitySlotID *int64
+	if dbRequest.SourceAvailabilitySlotID.Valid {
+		value := dbRequest.SourceAvailabilitySlotID.Int64
+		sourceAvailabilitySlotID = &value
+	}
+
+	requestSource := entities.RequestSource(dbRequest.RequestSource)
+	if requestSource == "" {
+		requestSource = entities.RequestSourceMarketplace
+	}
+
 	return &entities.Request{
-		ID:          dbRequest.ID,
-		CustomerID:  dbRequest.CustomerID,
-		MachineID:   dbRequest.MachineID,
-		Title:       dbRequest.Title,
-		Description: dbRequest.Description,
-		Status:      entities.RequestStatus(dbRequest.Status),
-		Priority:    entities.RequestPriority(dbRequest.Priority),
-		Location:    dbRequest.Location,
-		Attachments: attachments,
-		Budget:      dbRequest.Budget,
-		Deadline:    deadline,
-		CreatedAt:   createdAt,
-		UpdatedAt:   updatedAt,
+		ID:                       dbRequest.ID,
+		CustomerID:               dbRequest.CustomerID,
+		MachineID:                dbRequest.MachineID,
+		TargetEngineerID:         targetEngineerID,
+		SourceAvailabilitySlotID: sourceAvailabilitySlotID,
+		RequestSource:            requestSource,
+		Title:                    dbRequest.Title,
+		Description:              dbRequest.Description,
+		Status:                   entities.RequestStatus(dbRequest.Status),
+		Priority:                 entities.RequestPriority(dbRequest.Priority),
+		Location:                 dbRequest.Location,
+		Attachments:              attachments,
+		Budget:                   dbRequest.Budget,
+		Deadline:                 deadline,
+		CreatedAt:                createdAt,
+		UpdatedAt:                updatedAt,
 	}, nil
 }
 
 // Create creates a new request
 func (r *RequestRepository) Create(ctx context.Context, request *entities.Request) (*entities.Request, error) {
 	query := `
-		INSERT INTO requests (customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		INSERT INTO requests (
+			customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+			title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id, created_at, updated_at`
 
 	var createdRequest entities.Request = *request
@@ -107,9 +133,9 @@ func (r *RequestRepository) Create(ctx context.Context, request *entities.Reques
 	}
 	
 	err = r.db.QueryRowContext(ctx, query,
-		request.CustomerID, request.MachineID, request.Title, request.Description,
-		request.Status, request.Priority, request.Location, string(attachmentsJSON),
-		request.Budget, deadlineStr, request.CreatedAt, request.UpdatedAt,
+		request.CustomerID, request.MachineID, request.TargetEngineerID, request.SourceAvailabilitySlotID,
+		request.RequestSource, request.Title, request.Description, request.Status, request.Priority,
+		request.Location, string(attachmentsJSON), request.Budget, deadlineStr, request.CreatedAt, request.UpdatedAt,
 	).Scan(&createdRequest.ID, &createdRequest.CreatedAt, &createdRequest.UpdatedAt)
 
 	if err != nil {
@@ -124,7 +150,8 @@ func (r *RequestRepository) Create(ctx context.Context, request *entities.Reques
 // GetByID retrieves a request by ID
 func (r *RequestRepository) GetByID(ctx context.Context, id int64) (*entities.Request, error) {
 	query := `
-		SELECT id, customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
 		FROM requests 
 		WHERE id = $1`
 
@@ -145,8 +172,9 @@ func (r *RequestRepository) GetByID(ctx context.Context, id int64) (*entities.Re
 func (r *RequestRepository) Update(ctx context.Context, request *entities.Request) (*entities.Request, error) {
 	query := `
 		UPDATE requests 
-		SET customer_id = $2, machine_id = $3, title = $4, description = $5, status = $6, priority = $7, 
-		    location = $8, attachments = $9, budget = $10, deadline = $11, updated_at = $12
+		SET customer_id = $2, machine_id = $3, target_engineer_id = $4, source_availability_slot_id = $5,
+		    request_source = $6, title = $7, description = $8, status = $9, priority = $10,
+		    location = $11, attachments = $12, budget = $13, deadline = $14, updated_at = $15
 		WHERE id = $1
 		RETURNING created_at, updated_at`
 
@@ -165,7 +193,8 @@ func (r *RequestRepository) Update(ctx context.Context, request *entities.Reques
 	}
 
 	err = r.db.QueryRowContext(ctx, query,
-		request.ID, request.CustomerID, request.MachineID, request.Title, request.Description,
+		request.ID, request.CustomerID, request.MachineID, request.TargetEngineerID,
+		request.SourceAvailabilitySlotID, request.RequestSource, request.Title, request.Description,
 		request.Status, request.Priority, request.Location, string(attachmentsJSON),
 		request.Budget, deadlineStr, request.UpdatedAt,
 	).Scan(&request.CreatedAt, &request.UpdatedAt)
@@ -228,7 +257,8 @@ func (r *RequestRepository) UpdateStatus(ctx context.Context, id int64, status e
 // List retrieves requests with filtering and pagination
 func (r *RequestRepository) List(ctx context.Context, filter entities.RequestFilter) ([]*entities.Request, error) {
 	query := `
-		SELECT id, customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
 		FROM requests
 		WHERE 1=1`
 
@@ -248,6 +278,12 @@ func (r *RequestRepository) List(ctx context.Context, filter entities.RequestFil
 		argIndex++
 	}
 
+	if filter.TargetEngineerID != nil {
+		query += fmt.Sprintf(" AND target_engineer_id = $%d", argIndex)
+		args = append(args, *filter.TargetEngineerID)
+		argIndex++
+	}
+
 	if filter.Status != nil {
 		query += fmt.Sprintf(" AND status = $%d", argIndex)
 		args = append(args, *filter.Status)
@@ -257,6 +293,12 @@ func (r *RequestRepository) List(ctx context.Context, filter entities.RequestFil
 	if filter.Priority != nil {
 		query += fmt.Sprintf(" AND priority = $%d", argIndex)
 		args = append(args, *filter.Priority)
+		argIndex++
+	}
+
+	if filter.RequestSource != nil {
+		query += fmt.Sprintf(" AND request_source = $%d", argIndex)
+		args = append(args, *filter.RequestSource)
 		argIndex++
 	}
 
@@ -336,6 +378,12 @@ func (r *RequestRepository) Count(ctx context.Context, filter entities.RequestFi
 		argIndex++
 	}
 
+	if filter.TargetEngineerID != nil {
+		query += fmt.Sprintf(" AND target_engineer_id = $%d", argIndex)
+		args = append(args, *filter.TargetEngineerID)
+		argIndex++
+	}
+
 	if filter.Status != nil {
 		query += fmt.Sprintf(" AND status = $%d", argIndex)
 		args = append(args, *filter.Status)
@@ -345,6 +393,12 @@ func (r *RequestRepository) Count(ctx context.Context, filter entities.RequestFi
 	if filter.Priority != nil {
 		query += fmt.Sprintf(" AND priority = $%d", argIndex)
 		args = append(args, *filter.Priority)
+		argIndex++
+	}
+
+	if filter.RequestSource != nil {
+		query += fmt.Sprintf(" AND request_source = $%d", argIndex)
+		args = append(args, *filter.RequestSource)
 		argIndex++
 	}
 
@@ -380,7 +434,8 @@ func (r *RequestRepository) Count(ctx context.Context, filter entities.RequestFi
 // Search performs full-text search on requests
 func (r *RequestRepository) Search(ctx context.Context, query string, limit, offset int64) ([]*entities.Request, error) {
 	searchQuery := `
-		SELECT id, customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
 		FROM requests
 		WHERE title ILIKE $1 OR description ILIKE $1 OR location ILIKE $1
 		ORDER BY created_at DESC
@@ -413,7 +468,8 @@ func (r *RequestRepository) Search(ctx context.Context, query string, limit, off
 // GetByStatus retrieves requests by status
 func (r *RequestRepository) GetByStatus(ctx context.Context, status entities.RequestStatus, limit, offset int64) ([]*entities.Request, error) {
 	query := `
-		SELECT id, customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
 		FROM requests
 		WHERE status = $1
 		ORDER BY created_at DESC
@@ -443,7 +499,8 @@ func (r *RequestRepository) GetByStatus(ctx context.Context, status entities.Req
 // GetByCustomerID retrieves requests by customer ID
 func (r *RequestRepository) GetByCustomerID(ctx context.Context, customerID int64, limit, offset int64) ([]*entities.Request, error) {
 	query := `
-		SELECT id, customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
 		FROM requests
 		WHERE customer_id = $1
 		ORDER BY created_at DESC
@@ -473,7 +530,8 @@ func (r *RequestRepository) GetByCustomerID(ctx context.Context, customerID int6
 // GetByMachineID retrieves requests by machine ID
 func (r *RequestRepository) GetByMachineID(ctx context.Context, machineID int64, limit, offset int64) ([]*entities.Request, error) {
 	query := `
-		SELECT id, customer_id, machine_id, title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
+		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
 		FROM requests
 		WHERE machine_id = $1
 		ORDER BY created_at DESC

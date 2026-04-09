@@ -12,19 +12,30 @@ import (
 
 // CreateRequestRequest represents request to create a repair request
 type CreateRequestRequest struct {
-	CustomerID  int64                    `json:"customer_id" validate:"required"`
-	MachineID   int64                    `json:"machine_id" validate:"required"`
-	Title       string                   `json:"title" validate:"required,min=5,max=200"`
-	Description string                   `json:"description" validate:"required,min=10,max=2000"`
-	Priority    entities.RequestPriority `json:"priority" validate:"required"`
-	Location    string                   `json:"location" validate:"required,min=5,max=500"`
-	Attachments []string                 `json:"attachments,omitempty"`
-	Budget      *float64                 `json:"budget,omitempty" validate:"omitempty,gte=0"`
-	Deadline    *time.Time               `json:"deadline,omitempty"`
+	CustomerID               int64                  `json:"customer_id" validate:"required"`
+	MachineID                int64                  `json:"machine_id" validate:"required"`
+	TargetEngineerID         *int64                 `json:"target_engineer_id,omitempty"`
+	SourceAvailabilitySlotID *int64                 `json:"source_availability_slot_id,omitempty"`
+	RequestSource            entities.RequestSource `json:"request_source,omitempty"`
+	Title                    string                 `json:"title" validate:"required,min=5,max=200"`
+	Description              string                 `json:"description" validate:"required,min=10,max=2000"`
+	Priority                 entities.RequestPriority `json:"priority" validate:"required"`
+	Location                 string                 `json:"location" validate:"required,min=5,max=500"`
+	Attachments              []string               `json:"attachments,omitempty"`
+	Budget                   *float64               `json:"budget,omitempty" validate:"omitempty,gte=0"`
+	Deadline                 *time.Time             `json:"deadline,omitempty"`
 }
 
 // Validate validates create request request
 func (r *CreateRequestRequest) Validate() error {
+	if r.RequestSource == "" {
+		if r.TargetEngineerID != nil || r.SourceAvailabilitySlotID != nil {
+			r.RequestSource = entities.RequestSourceAvailabilitySlot
+		} else {
+			r.RequestSource = entities.RequestSourceMarketplace
+		}
+	}
+
 	if r.CustomerID <= 0 {
 		return fmt.Errorf("customer ID is required")
 	}
@@ -45,6 +56,17 @@ func (r *CreateRequestRequest) Validate() error {
 	}
 	if !r.Priority.IsValid() {
 		return fmt.Errorf("invalid priority: %s", r.Priority)
+	}
+	if !r.RequestSource.IsValid() {
+		return fmt.Errorf("invalid request source: %s", r.RequestSource)
+	}
+	if r.RequestSource == entities.RequestSourceAvailabilitySlot {
+		if r.TargetEngineerID == nil || *r.TargetEngineerID <= 0 {
+			return fmt.Errorf("target engineer ID is required for availability slot requests")
+		}
+		if r.SourceAvailabilitySlotID == nil || *r.SourceAvailabilitySlotID <= 0 {
+			return fmt.Errorf("source availability slot ID is required for availability slot requests")
+		}
 	}
 	if strings.TrimSpace(r.Location) == "" {
 		return fmt.Errorf("location is required")
@@ -99,9 +121,11 @@ func (r *UpdateRequestRequest) Validate() error {
 type RequestUseCaseImpl struct {
 	requestRepository       entities.RequestRepository
 	userRepository          entities.UserRepository
+	engineerAvailabilityRepo entities.EngineerAvailabilityRepository
 	machineRepository       entities.MachineRepository
 	repairHistoryRepository entities.RepairHistoryRepository
 	offerRepository         entities.OfferRepository
+	notificationUseCase     NotificationUseCase
 	logger                  *logger.Logger
 }
 
@@ -109,17 +133,21 @@ type RequestUseCaseImpl struct {
 func NewRequestUseCase(
 	requestRepo entities.RequestRepository,
 	userRepo entities.UserRepository,
+	engineerAvailabilityRepo entities.EngineerAvailabilityRepository,
 	machineRepo entities.MachineRepository,
 	repairHistoryRepo entities.RepairHistoryRepository,
 	offerRepo entities.OfferRepository,
+	notificationUseCase NotificationUseCase,
 	logger *logger.Logger,
 ) *RequestUseCaseImpl {
 	return &RequestUseCaseImpl{
 		requestRepository:       requestRepo,
 		userRepository:          userRepo,
+		engineerAvailabilityRepo: engineerAvailabilityRepo,
 		machineRepository:       machineRepo,
 		repairHistoryRepository: repairHistoryRepo,
 		offerRepository:         offerRepo,
+		notificationUseCase:     notificationUseCase,
 		logger:                  logger,
 	}
 }
@@ -160,20 +188,55 @@ func (uc *RequestUseCaseImpl) CreateRequest(ctx context.Context, req *CreateRequ
 		return nil, fmt.Errorf("you can only create requests for your own machines")
 	}
 
+	if req.RequestSource == entities.RequestSourceAvailabilitySlot {
+		targetEngineer, err := uc.userRepository.GetByID(ctx, *req.TargetEngineerID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get target engineer: %w", err)
+		}
+		if targetEngineer == nil || !targetEngineer.IsEngineer() {
+			return nil, fmt.Errorf("target engineer not found")
+		}
+
+		if uc.engineerAvailabilityRepo == nil {
+			return nil, fmt.Errorf("engineer availability repository is not configured")
+		}
+
+		slot, err := uc.engineerAvailabilityRepo.GetByID(ctx, *req.SourceAvailabilitySlotID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get engineer availability slot: %w", err)
+		}
+		if slot == nil {
+			return nil, fmt.Errorf("availability slot not found")
+		}
+		if slot.EngineerID != *req.TargetEngineerID {
+			return nil, fmt.Errorf("availability slot does not belong to the selected engineer")
+		}
+		if slot.EndDate.Before(time.Now().UTC()) {
+			return nil, fmt.Errorf("availability slot is no longer active")
+		}
+	} else {
+		req.TargetEngineerID = nil
+		req.SourceAvailabilitySlotID = nil
+		req.RequestSource = entities.RequestSourceMarketplace
+	}
+
 	// Create request entity
 	request := &entities.Request{
-		CustomerID:  req.CustomerID,
-		MachineID:   req.MachineID,
-		Title:       strings.TrimSpace(req.Title),
-		Description: strings.TrimSpace(req.Description),
-		Status:      entities.RequestStatusPending,
-		Priority:    req.Priority,
-		Location:    strings.TrimSpace(req.Location),
-		Attachments: req.Attachments,
-		Budget:      req.Budget,
-		Deadline:    req.Deadline,
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
+		CustomerID:               req.CustomerID,
+		MachineID:                req.MachineID,
+		TargetEngineerID:         req.TargetEngineerID,
+		SourceAvailabilitySlotID: req.SourceAvailabilitySlotID,
+		RequestSource:            req.RequestSource,
+		Title:                    strings.TrimSpace(req.Title),
+		Description:              strings.TrimSpace(req.Description),
+		Status:                   entities.RequestStatusPending,
+		Priority:                 req.Priority,
+		Location:                 strings.TrimSpace(req.Location),
+		Attachments:              req.Attachments,
+		Budget:                   req.Budget,
+		Deadline:                 req.Deadline,
+		CreatedAt:                time.Now(),
+		UpdatedAt:                time.Now(),
 	}
 
 	// Validate request entity
@@ -189,6 +252,12 @@ func (uc *RequestUseCaseImpl) CreateRequest(ctx context.Context, req *CreateRequ
 
 	uc.logger.Infof("Request created successfully: ID=%d, Title=%s, Customer=%d",
 		createdRequest.ID, createdRequest.Title, createdRequest.CustomerID)
+
+	if uc.notificationUseCase != nil {
+		if err := uc.notificationUseCase.NotifyRequestCreated(ctx, createdRequest); err != nil {
+			uc.logger.Warnf("Failed to create notifications for request %d: %v", createdRequest.ID, err)
+		}
+	}
 
 	return createdRequest, nil
 }
@@ -376,7 +445,14 @@ func (uc *RequestUseCaseImpl) ListRequests(ctx context.Context, filter entities.
 		// Customers can only see their own requests
 		filter.CustomerID = &userID
 	}
-	// Engineers and admins can see all requests (no additional filtering)
+	if userRole == "engineer" {
+		if filter.TargetEngineerID != nil && *filter.TargetEngineerID != userID {
+			return nil, 0, fmt.Errorf("engineers can only list requests targeted to themselves")
+		}
+		if filter.RequestSource != nil && *filter.RequestSource == entities.RequestSourceAvailabilitySlot {
+			filter.TargetEngineerID = &userID
+		}
+	}
 
 	// Validate filter
 	if filter.Limit < 0 || filter.Offset < 0 {
@@ -526,6 +602,12 @@ func (uc *RequestUseCaseImpl) CompleteWork(ctx context.Context, requestID int64,
 
 	uc.logger.Infof("Work completed successfully: RequestID=%d, RepairHistoryID=%d, EngineerID=%d",
 		requestID, createdRepairHistory.ID, userID)
+
+	if uc.notificationUseCase != nil {
+		if err := uc.notificationUseCase.NotifyRepairCompleted(ctx, createdRepairHistory); err != nil {
+			uc.logger.Warnf("Failed to create repair completion notification for request %d: %v", requestID, err)
+		}
+	}
 
 	return createdRepairHistory, nil
 }

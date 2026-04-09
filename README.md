@@ -6,7 +6,7 @@
 
 ### Prerequisites
 
-- Go 1.21+
+- Go 1.24+
 - Docker & Docker Compose
 - PostgreSQL 15+
 - MongoDB 6+
@@ -27,7 +27,7 @@ docker-compose up -d postgres mongodb minio
 
 3. **Run database migrations**
 ```bash
-go run cmd/migrate/main.go up
+migrate -path migrations -database "postgres://postgres:postgres@localhost:5432/baimir?sslmode=disable" up
 ```
 
 4. **Build and run the server**
@@ -145,10 +145,10 @@ go test -cover ./...
 migrate create -ext sql -dir migrations -seq migration_name
 
 # Run migrations
-go run cmd/migrate/main.go up
+migrate -path migrations -database "postgres://postgres:postgres@localhost:5432/baimir?sslmode=disable" up
 
 # Rollback migrations
-go run cmd/migrate/main.go down
+migrate -path migrations -database "postgres://postgres:postgres@localhost:5432/baimir?sslmode=disable" down
 ```
 
 ## 🚀 Deployment

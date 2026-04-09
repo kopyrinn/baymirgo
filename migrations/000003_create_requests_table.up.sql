@@ -5,7 +5,7 @@ CREATE TABLE requests (
     customer_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     title VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
-    status request_status NOT NULL DEFAULT 'open',
+    status request_status NOT NULL DEFAULT 'pending',
     attachments JSONB DEFAULT '[]'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP

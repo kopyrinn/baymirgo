@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"strings"
@@ -40,19 +41,19 @@ func New(level string) *Logger {
 
 // Convenience methods for different log levels
 func (l *Logger) Debugf(format string, args ...interface{}) {
-	l.Debug(format, args...)
+	l.Debug(fmt.Sprintf(format, args...))
 }
 
 func (l *Logger) Infof(format string, args ...interface{}) {
-	l.Info(format, args...)
+	l.Info(fmt.Sprintf(format, args...))
 }
 
 func (l *Logger) Warnf(format string, args ...interface{}) {
-	l.Warn(format, args...)
+	l.Warn(fmt.Sprintf(format, args...))
 }
 
 func (l *Logger) Errorf(format string, args ...interface{}) {
-	l.Error(format, args...)
+	l.Error(fmt.Sprintf(format, args...))
 }
 
 // WithFields adds structured fields to the logger

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 // Config holds all configuration for the application
@@ -58,20 +59,20 @@ type JWTConfig struct {
 func Load() (*Config, error) {
 	cfg := &Config{
 		Server: ServerConfig{
-			Port: getEnv("SERVER_PORT", "8080"),
+			Port: getEnvAny([]string{"SERVER_PORT", "APP_PORT"}, "8080"),
 			Host: getEnv("SERVER_HOST", "localhost"),
 		},
 		Database: DatabaseConfig{
-			Host:     getEnv("DB_HOST", "localhost"),
-			Port:     getEnvAsInt("DB_PORT", 5432),
-			User:     getEnv("DB_USER", "postgres"),
-			Password: getEnv("DB_PASSWORD", "postgres"),
-			DBName:   getEnv("DB_NAME", "baimir"),
+			Host:     getEnvAny([]string{"DB_HOST", "POSTGRES_HOST"}, "localhost"),
+			Port:     getEnvAsIntAny([]string{"DB_PORT", "POSTGRES_PORT"}, 5432),
+			User:     getEnvAny([]string{"DB_USER", "POSTGRES_USER"}, "postgres"),
+			Password: getEnvAny([]string{"DB_PASSWORD", "POSTGRES_PASSWORD"}, "postgres"),
+			DBName:   getEnvAny([]string{"DB_NAME", "POSTGRES_DB"}, "baimir"),
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),
 		},
 		MongoDB: MongoConfig{
-			URI:      getEnv("MONGO_URI", "mongodb://localhost:27017"),
-			Database: getEnv("MONGO_DATABASE", "baimir_logs"),
+			URI:      getEnvAny([]string{"MONGO_URI", "MONGODB_URI"}, "mongodb://localhost:27017"),
+			Database: getEnvAny([]string{"MONGO_DATABASE", "MONGODB_DATABASE"}, "baimir_logs"),
 		},
 		Minio: MinioConfig{
 			Endpoint:        getEnv("MINIO_ENDPOINT", "localhost:9000"),
@@ -82,8 +83,8 @@ func Load() (*Config, error) {
 		},
 		JWT: JWTConfig{
 			SecretKey:            getEnv("JWT_SECRET", "your-secret-key-change-in-production"),
-			AccessTokenDuration:  getEnvAsInt("JWT_ACCESS_DURATION", 999999999), // 15 minutes
-			RefreshTokenDuration: getEnvAsInt("JWT_REFRESH_DURATION", 168),      // 7 days
+			AccessTokenDuration:  getEnvAsMinutesAny([]string{"JWT_ACCESS_DURATION", "JWT_ACCESS_EXPIRY"}, 15),
+			RefreshTokenDuration: getEnvAsHoursAny([]string{"JWT_REFRESH_DURATION", "JWT_REFRESH_EXPIRY"}, 168),
 		},
 		LogLevel: getEnv("LOG_LEVEL", "info"),
 	}
@@ -105,10 +106,30 @@ func getEnv(key, defaultValue string) string {
 	return defaultValue
 }
 
+func getEnvAny(keys []string, defaultValue string) string {
+	for _, key := range keys {
+		if value := os.Getenv(key); value != "" {
+			return value
+		}
+	}
+	return defaultValue
+}
+
 func getEnvAsInt(key string, defaultValue int) int {
 	if value := os.Getenv(key); value != "" {
 		if intValue, err := strconv.Atoi(value); err == nil {
 			return intValue
+		}
+	}
+	return defaultValue
+}
+
+func getEnvAsIntAny(keys []string, defaultValue int) int {
+	for _, key := range keys {
+		if value := os.Getenv(key); value != "" {
+			if intValue, err := strconv.Atoi(value); err == nil {
+				return intValue
+			}
 		}
 	}
 	return defaultValue
@@ -121,4 +142,62 @@ func getEnvAsBool(key string, defaultValue bool) bool {
 		}
 	}
 	return defaultValue
+}
+
+func getEnvAsMinutesAny(keys []string, defaultValue int) int {
+	for _, key := range keys {
+		if value := os.Getenv(key); value != "" {
+			if parsed, ok := parseDurationToMinutes(value); ok {
+				return parsed
+			}
+		}
+	}
+	return defaultValue
+}
+
+func getEnvAsHoursAny(keys []string, defaultValue int) int {
+	for _, key := range keys {
+		if value := os.Getenv(key); value != "" {
+			if parsed, ok := parseDurationToHours(value); ok {
+				return parsed
+			}
+		}
+	}
+	return defaultValue
+}
+
+func parseDurationToMinutes(value string) (int, bool) {
+	if parsed, err := strconv.Atoi(value); err == nil {
+		return parsed, true
+	}
+
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, false
+	}
+
+	minutes := int(duration / time.Minute)
+	if minutes <= 0 {
+		return 0, false
+	}
+
+	return minutes, true
+}
+
+func parseDurationToHours(value string) (int, bool) {
+	if parsed, err := strconv.Atoi(value); err == nil {
+		return parsed, true
+	}
+
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, false
+	}
+
+	hours := int(duration / time.Hour)
+	if hours <= 0 {
+		return 0, false
+	}
+
+	return hours, true
 }

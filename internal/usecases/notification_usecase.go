@@ -51,14 +51,16 @@ type NotificationUseCase interface {
 type NotificationUseCaseImpl struct {
 	notificationRepo entities.NotificationRepository
 	userRepo         entities.UserRepository
+	requestRepo      entities.RequestRepository
 	logger           *logger.Logger
 }
 
 // NewNotificationUseCase creates a new notification use case
-func NewNotificationUseCase(notificationRepo entities.NotificationRepository, userRepo entities.UserRepository, logger *logger.Logger) NotificationUseCase {
+func NewNotificationUseCase(notificationRepo entities.NotificationRepository, userRepo entities.UserRepository, requestRepo entities.RequestRepository, logger *logger.Logger) NotificationUseCase {
 	return &NotificationUseCaseImpl{
 		notificationRepo: notificationRepo,
 		userRepo:         userRepo,
+		requestRepo:      requestRepo,
 		logger:           logger,
 	}
 }
@@ -96,31 +98,31 @@ func (uc *NotificationUseCaseImpl) CreateNotification(ctx context.Context, notif
 	if !uc.canCreateNotification(notification.UserID, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot create notifications for this user")
 	}
-	
-	// Validate notification
-	if err := notification.Validate(); err != nil {
-		return nil, fmt.Errorf("notification validation failed: %w", err)
-	}
-	
-	// Set timestamps
-	now := time.Now()
-	notification.CreatedAt = now
-	notification.UpdatedAt = now
-	
+
 	// Set default status if not provided
 	if notification.Status == "" {
 		notification.Status = entities.NotificationStatusUnread
 	}
-	
+
 	// Set default priority if not provided
 	if notification.Priority == "" {
 		notification.Priority = entities.NotificationPriorityNormal
 	}
-	
+
 	// Set default metadata if not provided
 	if notification.Metadata == "" {
 		notification.Metadata = "{}"
 	}
+
+	// Validate notification after defaults are populated
+	if err := notification.Validate(); err != nil {
+		return nil, fmt.Errorf("notification validation failed: %w", err)
+	}
+
+	// Set timestamps
+	now := time.Now()
+	notification.CreatedAt = now
+	notification.UpdatedAt = now
 	
 	// Create notification
 	createdNotification, err := uc.notificationRepo.Create(ctx, notification)
@@ -401,16 +403,6 @@ func (uc *NotificationUseCaseImpl) CreateBulkNotifications(ctx context.Context, 
 			return fmt.Errorf("access denied: user cannot create notifications for user %d", notification.UserID)
 		}
 
-		// Validate notification
-		if err := notification.Validate(); err != nil {
-			return fmt.Errorf("notification validation failed: %w", err)
-		}
-
-		// Set timestamps and defaults
-		now := time.Now()
-		notification.CreatedAt = now
-		notification.UpdatedAt = now
-
 		if notification.Status == "" {
 			notification.Status = entities.NotificationStatusUnread
 		}
@@ -422,6 +414,15 @@ func (uc *NotificationUseCaseImpl) CreateBulkNotifications(ctx context.Context, 
 		if notification.Metadata == "" {
 			notification.Metadata = "{}"
 		}
+
+		// Validate notification after defaults are populated
+		if err := notification.Validate(); err != nil {
+			return fmt.Errorf("notification validation failed: %w", err)
+		}
+
+		now := time.Now()
+		notification.CreatedAt = now
+		notification.UpdatedAt = now
 	}
 
 	// Create notifications in bulk
@@ -525,9 +526,37 @@ func (uc *NotificationUseCaseImpl) NotifyRequestCreated(ctx context.Context, req
 
 // NotifyOfferReceived notifies about a new offer
 func (uc *NotificationUseCaseImpl) NotifyOfferReceived(ctx context.Context, offer *entities.Offer) error {
-	// Note: In a real implementation, you'd need to fetch the request to get customer ID
-	// For now, we'll skip this notification or implement it when we have request repository access
-	uc.logger.Infof("Offer received notification skipped - need request repository to get customer ID for offer %d", offer.ID)
+	request, err := uc.requestRepo.GetByID(ctx, offer.RequestID)
+	if err != nil {
+		uc.logger.Errorf("Failed to get request %d for offer notification: %v", offer.RequestID, err)
+		return err
+	}
+	if request == nil {
+		return fmt.Errorf("request %d not found for offer notification", offer.RequestID)
+	}
+
+	customerNotification := &entities.Notification{
+		UserID:     request.CustomerID,
+		Type:       entities.NotificationTypeOffer,
+		Status:     entities.NotificationStatusUnread,
+		Priority:   entities.NotificationPriorityHigh,
+		Title:      "New Offer Received",
+		Message:    fmt.Sprintf("A new engineer offer for %.2f has been submitted for your request \"%s\".", offer.Price, request.Title),
+		EntityType: "offer",
+		EntityID:   &offer.ID,
+		ActionURL:  fmt.Sprintf("/offers/%d", offer.ID),
+		ActionText: "Review Offer",
+		Metadata:   fmt.Sprintf(`{"offer_id": %d, "request_id": %d, "engineer_id": %d}`, offer.ID, offer.RequestID, offer.EngineerID),
+		CreatedAt:  time.Now(),
+		UpdatedAt:  time.Now(),
+	}
+
+	_, err = uc.CreateNotification(ctx, customerNotification, 0, "system")
+	if err != nil {
+		uc.logger.Errorf("Failed to create offer received notification for customer %d: %v", request.CustomerID, err)
+		return err
+	}
+
 	return nil
 }
 
@@ -571,7 +600,7 @@ func (uc *NotificationUseCaseImpl) NotifyRepairCompleted(ctx context.Context, re
 		Message:    fmt.Sprintf("Your repair has been completed successfully. Please review the work and provide feedback."),
 		EntityType: "repair_history",
 		EntityID:   &repairHistory.ID,
-		ActionURL:  fmt.Sprintf("/repairs/%d", repairHistory.ID),
+		ActionURL:  fmt.Sprintf("/repair-histories/%d", repairHistory.ID),
 		ActionText: "Review Repair",
 		Metadata:   fmt.Sprintf(`{"repair_id": %d, "request_id": %d, "engineer_id": %d}`, repairHistory.ID, repairHistory.RequestID, repairHistory.EngineerID),
 		CreatedAt:  time.Now(),
@@ -608,7 +637,7 @@ func (uc *NotificationUseCaseImpl) NotifyNewMessage(ctx context.Context, message
 		Message:    messageText,
 		EntityType: "message",
 		EntityID:   &message.ID,
-		ActionURL:  fmt.Sprintf("/messages/%d", message.RequestID),
+		ActionURL:  fmt.Sprintf("/requests/%d/messages", message.RequestID),
 		ActionText: "View Message",
 		Metadata:   fmt.Sprintf(`{"message_id": %d, "request_id": %d, "sender_id": %d}`, message.ID, message.RequestID, message.SenderID),
 		CreatedAt:  time.Now(),

@@ -170,7 +170,7 @@ All timestamps use ISO 8601 format: `2025-01-15T10:00:00Z`
 Default currency is KZT (Kazakhstani Tenge). Amounts are stored as decimal numbers.
 
 ### File Sizes
-File sizes are in bytes. Maximum upload size is 10MB per file.
+File sizes are in bytes. Maximum upload size is 100MB per file.
 
 ### Pagination
 ```json

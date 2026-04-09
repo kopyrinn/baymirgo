@@ -52,7 +52,7 @@ Content-Type: multipart/form-data
 ```json
 {
   "success": false,
-  "error": "File size exceeds maximum limit of 10MB"
+  "error": "File size exceeds maximum limit of 100MB"
 }
 ```
 
@@ -365,7 +365,7 @@ Authorization: Bearer <access_token>
 - **Archives**: ZIP (limited support)
 
 ### File Size Limits
-- Maximum file size: 10MB per file
+- Maximum file size: 100MB per file
 - Maximum total storage per user: 100MB (configurable)
 - Maximum files per entity: 20 files
 

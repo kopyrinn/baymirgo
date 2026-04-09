@@ -12,62 +12,93 @@
             padding: 20px;
             background-color: #f5f5f5;
         }
+
         .container {
             background: white;
             padding: 20px;
             border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
         }
+
         .status {
             padding: 10px;
             margin: 10px 0;
             border-radius: 4px;
             font-weight: bold;
         }
+
         .status.connected {
             background-color: #d4edda;
             color: #155724;
             border: 1px solid #c3e6cb;
         }
+
         .status.disconnected {
             background-color: #f8d7da;
             color: #721c24;
             border: 1px solid #f5c6cb;
         }
+
         .status.connecting {
             background-color: #fff3cd;
             color: #856404;
             border: 1px solid #ffeaa7;
         }
+
         .form-group {
             margin: 15px 0;
         }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .button-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .button-row.two {
+            grid-template-columns: 1fr 1fr;
+        }
+
         label {
             display: block;
             margin-bottom: 5px;
             font-weight: bold;
         }
-        input, textarea, button {
+
+        input,
+        textarea,
+        button {
             width: 100%;
             padding: 8px;
             border: 1px solid #ddd;
             border-radius: 4px;
             font-size: 14px;
+            box-sizing: border-box;
         }
+
         button {
             background-color: #007bff;
             color: white;
             border: none;
             cursor: pointer;
-            margin: 5px 0;
+            margin: 0;
         }
+
         button:hover {
             background-color: #0056b3;
         }
+
         button:disabled {
             background-color: #6c757d;
             cursor: not-allowed;
         }
+
         .messages {
             height: 300px;
             overflow-y: auto;
@@ -76,39 +107,93 @@
             background-color: #f8f9fa;
             margin: 15px 0;
         }
+
         .message {
             margin: 5px 0;
             padding: 8px;
             border-radius: 4px;
         }
+
         .message.sent {
             background-color: #e3f2fd;
             text-align: right;
         }
+
         .message.received {
             background-color: #f1f8e9;
         }
+
         .message.system {
             background-color: #fff3e0;
             font-style: italic;
         }
+
         .message.error {
             background-color: #ffebee;
             color: #c62828;
         }
+
         .timestamp {
             font-size: 12px;
             color: #666;
             margin-left: 10px;
+        }
+
+        .hint {
+            color: #666;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+
+        .profile {
+            font-family: monospace;
+            font-size: 12px;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+
+        @media (max-width: 700px) {
+            .row,
+            .button-row,
+            .button-row.two {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>🔧 WebSocket Chat Test - Baimir Platform</h1>
-        
+
         <div id="status" class="status disconnected">
             ❌ Disconnected
+        </div>
+
+        <div class="form-group">
+            <label for="apiBaseUrl">API Base URL:</label>
+            <input type="text" id="apiBaseUrl" placeholder="http://localhost:8080/api/v1">
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" placeholder="customer@example.com">
+            </div>
+            <div class="form-group">
+                <label for="password">Password:</label>
+                <input type="password" id="password" placeholder="Password">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <div class="button-row">
+                <button id="loginBtn" onclick="login()">Login</button>
+                <button id="profileBtn" onclick="loadProfile()" disabled>Load Profile</button>
+                <button onclick="clearAuth()">Clear Auth</button>
+            </div>
+            <div class="hint">You can log in here or paste a JWT token manually below.</div>
         </div>
 
         <div class="form-group">
@@ -117,13 +202,27 @@
         </div>
 
         <div class="form-group">
-            <label for="requestId">Request ID:</label>
-            <input type="number" id="requestId" value="1" placeholder="Enter request ID">
+            <label>Current Profile:</label>
+            <div id="profileInfo" class="profile">Profile not loaded</div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="requestId">Request ID:</label>
+                <input type="number" id="requestId" value="1" placeholder="Enter request ID">
+            </div>
+            <div class="form-group">
+                <label for="receiverId">Receiver ID:</label>
+                <input type="number" id="receiverId" placeholder="Optional direct receiver">
+            </div>
         </div>
 
         <div class="form-group">
-            <button id="connectBtn" onclick="connect()">Connect to WebSocket</button>
-            <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+            <div class="button-row">
+                <button id="connectBtn" onclick="connect()">Connect to WebSocket</button>
+                <button id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+                <button id="loadMessagesBtn" onclick="loadMessages()" disabled>Load History</button>
+            </div>
         </div>
 
         <div class="messages" id="messages"></div>
@@ -134,24 +233,26 @@
         </div>
 
         <div class="form-group">
-            <button id="sendBtn" onclick="sendMessage()" disabled>Send Message</button>
-            <button onclick="clearMessages()">Clear Messages</button>
+            <div class="button-row two">
+                <button id="sendBtn" onclick="sendMessage()" disabled>Send Message</button>
+                <button onclick="clearMessages()">Clear Messages</button>
+            </div>
         </div>
 
         <div class="form-group">
             <h3>📋 Instructions:</h3>
             <ol>
-                <li>Get your JWT token by logging in to the platform</li>
-                <li>Paste the token in the field above</li>
-                <li>Set the Request ID (default: 1)</li>
-                <li>Click "Connect to WebSocket"</li>
-                <li>Send test messages and see real-time updates</li>
+                <li>Log in with a test account or paste a JWT token manually.</li>
+                <li>Set the Request ID. For the seeded test data use <strong>1</strong>.</li>
+                <li>Click "Load History" to fetch existing messages.</li>
+                <li>Click "Connect to WebSocket" to receive real-time updates.</li>
+                <li>Send test messages and see live activity.</li>
             </ol>
         </div>
 
         <div class="form-group">
             <h3>🔍 Debug Info:</h3>
-            <div id="debugInfo" style="font-family: monospace; font-size: 12px; background: #f8f9fa; padding: 10px; border-radius: 4px;">
+            <div id="debugInfo" class="profile">
                 WebSocket URL: ws://localhost:8080/api/v1/ws/chat/{request_id}<br>
                 Status: Not connected<br>
                 Messages sent: 0<br>
@@ -164,94 +265,229 @@
         let ws = null;
         let messagesSent = 0;
         let messagesReceived = 0;
+        let currentUser = null;
+
+        function inferApiBaseUrl() {
+            const host = window.location.hostname || "localhost";
+            const protocol = window.location.protocol === "https:" ? "https:" : "http:";
+            return `${protocol}//${host}:8080/api/v1`;
+        }
+
+        function getApiBaseUrl() {
+            const input = document.getElementById("apiBaseUrl").value.trim();
+            return input || inferApiBaseUrl();
+        }
+
+        function getToken() {
+            return document.getElementById("token").value.trim();
+        }
+
+        function buildWsUrl(requestId, token) {
+            const apiBaseUrl = getApiBaseUrl().replace(/\/+$/, "");
+            const wsBaseUrl = apiBaseUrl.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+            return `${wsBaseUrl}/ws/chat/${requestId}?token=${encodeURIComponent(token)}`;
+        }
 
         function updateStatus(status, message) {
-            const statusEl = document.getElementById('status');
+            const statusEl = document.getElementById("status");
             statusEl.className = `status ${status}`;
             statusEl.innerHTML = message;
             updateDebugInfo();
         }
 
+        function renderProfile() {
+            const profileEl = document.getElementById("profileInfo");
+
+            if (!currentUser) {
+                profileEl.textContent = "Profile not loaded";
+                return;
+            }
+
+            profileEl.innerHTML = `
+                ID: ${currentUser.id}<br>
+                Name: ${currentUser.name} ${currentUser.surname}<br>
+                Email: ${currentUser.email}<br>
+                Role: ${currentUser.role}
+            `;
+        }
+
         function updateDebugInfo() {
-            const token = document.getElementById('token').value;
-            const requestId = document.getElementById('requestId').value;
-            const wsUrl = `ws://localhost:8080/api/v1/ws/chat/${requestId}`;
-            
-            document.getElementById('debugInfo').innerHTML = `
+            const token = getToken();
+            const requestId = document.getElementById("requestId").value;
+            const wsUrl = requestId && token
+                ? buildWsUrl(requestId, token)
+                : "ws://localhost:8080/api/v1/ws/chat/{request_id}?token={jwt}";
+
+            document.getElementById("debugInfo").innerHTML = `
+                API Base URL: ${getApiBaseUrl()}<br>
                 WebSocket URL: ${wsUrl}<br>
-                Status: ${ws ? ws.readyState === WebSocket.OPEN ? 'Connected' : 'Connecting/Disconnected' : 'Not connected'}<br>
-                Token: ${token ? token.substring(0, 20) + '...' : 'Not set'}<br>
+                Status: ${ws ? ws.readyState === WebSocket.OPEN ? "Connected" : "Connecting/Disconnected" : "Not connected"}<br>
+                Token: ${token ? token.substring(0, 20) + "..." : "Not set"}<br>
+                Current user: ${currentUser ? `${currentUser.email} (${currentUser.role})` : "Not loaded"}<br>
                 Messages sent: ${messagesSent}<br>
                 Messages received: ${messagesReceived}
             `;
         }
 
-        function addMessage(content, type = 'received') {
-            const messagesEl = document.getElementById('messages');
-            const messageEl = document.createElement('div');
+        function addMessage(content, type = "received") {
+            const messagesEl = document.getElementById("messages");
+            const messageEl = document.createElement("div");
             messageEl.className = `message ${type}`;
-            
+
             const timestamp = new Date().toLocaleTimeString();
             messageEl.innerHTML = `${content}<span class="timestamp">${timestamp}</span>`;
-            
+
             messagesEl.appendChild(messageEl);
             messagesEl.scrollTop = messagesEl.scrollHeight;
         }
 
+        async function login() {
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+
+            if (!email || !password) {
+                alert("Please enter email and password");
+                return;
+            }
+
+            try {
+                const response = await fetch(`${getApiBaseUrl()}/auth/login`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || data.message || "Login failed");
+                }
+
+                document.getElementById("token").value = data.tokens.access_token;
+                currentUser = data.user;
+                document.getElementById("profileBtn").disabled = false;
+                document.getElementById("loadMessagesBtn").disabled = false;
+                renderProfile();
+                updateDebugInfo();
+                addMessage(`🔐 Logged in as ${data.user.email}`, "system");
+            } catch (error) {
+                addMessage(`🚨 Login failed: ${error.message}`, "error");
+            }
+        }
+
+        async function loadProfile() {
+            const token = getToken();
+            if (!token) {
+                alert("Please login first or paste a token");
+                return;
+            }
+
+            try {
+                const response = await fetch(`${getApiBaseUrl()}/profile`, {
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || data.message || "Failed to load profile");
+                }
+
+                currentUser = data.user;
+                renderProfile();
+                updateDebugInfo();
+                addMessage(`👤 Profile loaded for ${data.user.email}`, "system");
+            } catch (error) {
+                addMessage(`🚨 Failed to load profile: ${error.message}`, "error");
+            }
+        }
+
+        async function loadMessages() {
+            const token = getToken();
+            const requestId = document.getElementById("requestId").value.trim();
+
+            if (!token || !requestId) {
+                alert("Please provide token and request ID");
+                return;
+            }
+
+            try {
+                const response = await fetch(`${getApiBaseUrl()}/requests/${requestId}/messages`, {
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || data.message || "Failed to load messages");
+                }
+
+                addMessage(`📚 Loaded ${data.count || 0} messages for request ${requestId}`, "system");
+
+                (data.messages || []).forEach((message) => {
+                    const isMine = currentUser && message.sender_id === currentUser.id;
+                    const who = isMine ? "📤 You" : `📨 User ${message.sender_id}`;
+                    addMessage(`${who}: ${message.content}`, isMine ? "sent" : "received");
+                });
+            } catch (error) {
+                addMessage(`🚨 Failed to load history: ${error.message}`, "error");
+            }
+        }
+
         function connect() {
-            const token = document.getElementById('token').value.trim();
-            const requestId = document.getElementById('requestId').value.trim();
+            const token = getToken();
+            const requestId = document.getElementById("requestId").value.trim();
 
             if (!token) {
-                alert('Please enter your JWT token');
+                alert("Please enter your JWT token");
                 return;
             }
 
             if (!requestId) {
-                alert('Please enter a request ID');
+                alert("Please enter a request ID");
                 return;
             }
 
-            updateStatus('connecting', '🔄 Connecting...');
-            
-            const wsUrl = `ws://localhost:8080/api/v1/ws/chat/${requestId}`;
-            
-            try {
-                // Note: WebSocket doesn't support custom headers directly
-                // The token needs to be passed as a query parameter or handled differently
-                ws = new WebSocket(wsUrl);
+            updateStatus("connecting", "🔄 Connecting...");
 
-                ws.onopen = function(event) {
-                    updateStatus('connected', '✅ Connected');
-                    document.getElementById('connectBtn').disabled = true;
-                    document.getElementById('disconnectBtn').disabled = false;
-                    document.getElementById('sendBtn').disabled = false;
-                    addMessage('🎉 Connected to WebSocket chat!', 'system');
+            try {
+                ws = new WebSocket(buildWsUrl(requestId, token));
+
+                ws.onopen = function() {
+                    updateStatus("connected", "✅ Connected");
+                    document.getElementById("connectBtn").disabled = true;
+                    document.getElementById("disconnectBtn").disabled = false;
+                    document.getElementById("sendBtn").disabled = false;
+                    addMessage("🎉 Connected to WebSocket chat!", "system");
                 };
 
                 ws.onmessage = function(event) {
                     messagesReceived++;
                     const data = JSON.parse(event.data);
-                    addMessage(`📨 ${data.type}: ${JSON.stringify(data.data)}`, 'received');
+                    addMessage(`📨 ${data.type}: ${JSON.stringify(data.data)}`, "received");
                     updateDebugInfo();
                 };
 
                 ws.onclose = function(event) {
-                    updateStatus('disconnected', '❌ Disconnected');
-                    document.getElementById('connectBtn').disabled = false;
-                    document.getElementById('disconnectBtn').disabled = true;
-                    document.getElementById('sendBtn').disabled = true;
-                    addMessage(`🔌 Connection closed: ${event.code} - ${event.reason}`, 'error');
+                    ws = null;
+                    updateStatus("disconnected", "❌ Disconnected");
+                    document.getElementById("connectBtn").disabled = false;
+                    document.getElementById("disconnectBtn").disabled = true;
+                    document.getElementById("sendBtn").disabled = true;
+                    addMessage(`🔌 Connection closed: ${event.code} - ${event.reason}`, "error");
                 };
 
                 ws.onerror = function(error) {
-                    addMessage(`🚨 WebSocket error: ${error}`, 'error');
-                    console.error('WebSocket error:', error);
+                    addMessage(`🚨 WebSocket error: ${error}`, "error");
+                    console.error("WebSocket error:", error);
                 };
-
             } catch (error) {
-                updateStatus('disconnected', '❌ Connection failed');
-                addMessage(`🚨 Failed to connect: ${error.message}`, 'error');
+                ws = null;
+                updateStatus("disconnected", "❌ Connection failed");
+                addMessage(`🚨 Failed to connect: ${error.message}`, "error");
             }
         }
 
@@ -260,56 +496,72 @@
                 ws.close();
                 ws = null;
             }
+
+            document.getElementById("connectBtn").disabled = false;
+            document.getElementById("disconnectBtn").disabled = true;
+            document.getElementById("sendBtn").disabled = true;
+            updateStatus("disconnected", "❌ Disconnected");
+        }
+
+        function clearAuth() {
+            disconnect();
+            currentUser = null;
+            document.getElementById("token").value = "";
+            document.getElementById("profileBtn").disabled = true;
+            document.getElementById("loadMessagesBtn").disabled = true;
+            renderProfile();
+            updateDebugInfo();
         }
 
         function sendMessage() {
-            const messageText = document.getElementById('messageText').value.trim();
-            
+            const messageText = document.getElementById("messageText").value.trim();
+            const receiverId = document.getElementById("receiverId").value.trim();
+
             if (!messageText) {
-                alert('Please enter a message');
+                alert("Please enter a message");
                 return;
             }
 
             if (!ws || ws.readyState !== WebSocket.OPEN) {
-                alert('WebSocket is not connected');
+                alert("WebSocket is not connected");
                 return;
             }
 
             const message = {
-                type: 'chat',
+                type: "chat",
                 data: {
                     content: messageText,
-                    receiver_id: null // Broadcast message
+                    receiver_id: receiverId ? Number(receiverId) : null
                 }
             };
 
             try {
                 ws.send(JSON.stringify(message));
                 messagesSent++;
-                addMessage(`📤 You: ${messageText}`, 'sent');
-                document.getElementById('messageText').value = '';
+                addMessage(`📤 You: ${messageText}`, "sent");
+                document.getElementById("messageText").value = "";
                 updateDebugInfo();
             } catch (error) {
-                addMessage(`🚨 Failed to send message: ${error.message}`, 'error');
+                addMessage(`🚨 Failed to send message: ${error.message}`, "error");
             }
         }
 
         function clearMessages() {
-            document.getElementById('messages').innerHTML = '';
+            document.getElementById("messages").innerHTML = "";
             messagesSent = 0;
             messagesReceived = 0;
             updateDebugInfo();
         }
 
-        // Allow Enter key to send message
-        document.getElementById('messageText').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
+        document.getElementById("messageText").addEventListener("keypress", function(event) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
                 sendMessage();
             }
         });
 
-        // Initialize debug info
+        document.getElementById("apiBaseUrl").value = inferApiBaseUrl();
+        renderProfile();
         updateDebugInfo();
     </script>
 </body>

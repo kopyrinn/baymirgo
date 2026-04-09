@@ -59,18 +59,24 @@ func main() {
 
 	// Initialize repositories
 	userRepository := postgres.NewUserRepository(pgDB.DB, appLogger)
+	engineerAvailabilityRepository := postgres.NewEngineerAvailabilityRepository(pgDB.DB, appLogger)
 	machineRepository := postgres.NewMachineRepository(pgDB.DB, appLogger)
 	requestRepository := postgres.NewRequestRepository(pgDB.DB, appLogger)
 	offerRepository := postgres.NewOfferRepository(pgDB.DB, appLogger)
 	messageRepository := postgres.NewMessageRepository(pgDB.DB, appLogger)
 	repairHistoryRepository := postgres.NewRepairHistoryRepository(pgDB.DB, appLogger)
+	notificationRepository := postgres.NewNotificationRepository(pgDB.DB, appLogger)
+
+	// Initialize notification components before business workflows that depend on them
+	notificationUseCase := usecases.NewNotificationUseCase(notificationRepository, userRepository, requestRepository, appLogger)
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
+	engineerAvailabilityUseCase := usecases.NewEngineerAvailabilityUseCase(engineerAvailabilityRepository, userRepository, appLogger)
 	machineUseCase := usecases.NewMachineUseCase(machineRepository, userRepository, appLogger)
-	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, machineRepository, repairHistoryRepository, offerRepository, appLogger)
-	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, appLogger)
-	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, messageUseCase, appLogger)
+	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, engineerAvailabilityRepository, machineRepository, repairHistoryRepository, offerRepository, notificationUseCase, appLogger)
+	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, offerRepository, notificationUseCase, appLogger)
+	offerUseCase := usecases.NewOfferUseCase(offerRepository, requestRepository, userRepository, messageUseCase, notificationUseCase, appLogger)
 	repairHistoryUseCase := usecases.NewRepairHistoryUseCase(repairHistoryRepository, requestRepository, machineRepository, userRepository, appLogger)
 
 	// Initialize WebSocket hub
@@ -85,6 +91,7 @@ func main() {
 	// Initialize handlers (without file support first)
 	authHandler := handlers.NewAuthHandler(userRepository, jwtManager, appLogger)
 	userHandler := handlers.NewUserHandler(userUseCase, appLogger)
+	engineerAvailabilityHandler := handlers.NewEngineerAvailabilityHandler(engineerAvailabilityUseCase, appLogger)
 	repairHistoryHandler := handlers.NewRepairHistoryHandler(repairHistoryUseCase, appLogger)
 	wsHandler := handlers.NewWebSocketHandler(wsHub, messageUseCase, requestUseCase, appLogger)
 
@@ -104,7 +111,7 @@ func main() {
 
 	// Initialize file components
 	fileRepository := postgres.NewFileRepository(pgDB.DB, appLogger)
-	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, machineRepository, requestRepository, offerRepository, minioStorage, appLogger)
+	fileUseCase := usecases.NewFileUseCase(fileRepository, userRepository, machineRepository, requestRepository, offerRepository, repairHistoryRepository, messageRepository, minioStorage, appLogger)
 	fileHandler := handlers.NewFileHandler(fileUseCase, appLogger)
 
 	// Initialize handlers with file support
@@ -113,14 +120,11 @@ func main() {
 	machineHandler := handlers.NewMachineHandler(machineUseCase, fileUseCase, appLogger)
 	messageHandler := handlers.NewMessageHandler(messageUseCase, fileUseCase, appLogger)
 
-	// Initialize notification components
-	notificationRepository := postgres.NewNotificationRepository(pgDB.DB, appLogger)
-	notificationUseCase := usecases.NewNotificationUseCase(notificationRepository, userRepository, appLogger)
 	notificationHandler := handlers.NewNotificationHandler(notificationUseCase, appLogger)
 
 	// Initialize report components
 	reportRepository := postgres.NewReportRepository(pgDB.DB, appLogger)
-	reportUseCase := usecases.NewReportUseCase(reportRepository, userRepository, appLogger)
+	reportUseCase := usecases.NewReportUseCase(reportRepository, userRepository, pgDB.DB, appLogger)
 	reportHandler := handlers.NewReportHandler(reportUseCase, appLogger)
 
 	// Set Gin mode
@@ -137,6 +141,22 @@ func main() {
 	router.Use(gin.Recovery())
 	router.Use(middleware.CORS())
 	router.Use(middleware.Logger(appLogger))
+
+	// Root endpoint for quick browser checks
+	router.GET("/", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"service": "baimir-api",
+			"status":  "running",
+			"message": "Baimir backend is running. Use /health for health checks and /api/v1/ for the API root.",
+			"links": gin.H{
+				"health":   "/health",
+				"api_root": "/api/v1/",
+			},
+		})
+	})
+
+	// Browser-based local QA client
+	router.StaticFile("/test-websocket-client", "./test_websocket_client.html")
 
 	// Health check endpoint
 	router.GET("/health", func(c *gin.Context) {
@@ -262,11 +282,17 @@ func main() {
 				offers.POST("/:id/accept", offerHandler.AcceptOffer)
 				offers.POST("/:id/reject", offerHandler.RejectOffer)
 				offers.POST("/:id/withdraw", offerHandler.WithdrawOffer)
+				offers.PATCH("/:id/withdraw", offerHandler.WithdrawOffer)
 			}
 
 			// Engineer-specific offer routes
 			engineers := protected.Group("/engineers")
 			{
+				engineers.GET("/me/availability", middleware.RequireRole("engineer"), engineerAvailabilityHandler.ListMyAvailability)
+				engineers.POST("/me/availability", middleware.RequireRole("engineer"), engineerAvailabilityHandler.CreateMyAvailability)
+				engineers.DELETE("/me/availability/:id", middleware.RequireRole("engineer"), engineerAvailabilityHandler.DeleteMyAvailability)
+				engineers.GET("/:id/profile", userHandler.GetPublicEngineerProfile)
+				engineers.GET("/:id/availability", engineerAvailabilityHandler.ListEngineerAvailability)
 				engineers.GET("/:id/offers", offerHandler.GetOffersByEngineer)
 			}
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baimir Local Frontend</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            color: #1f2937;
+        }
+
+        .wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .card {
+            width: min(680px, 100%);
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 12px;
+            font-size: 32px;
+        }
+
+        p {
+            line-height: 1.5;
+            margin: 10px 0;
+        }
+
+        a.button {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 12px 18px;
+            border-radius: 10px;
+            text-decoration: none;
+            background: #0f62fe;
+            color: white;
+            font-weight: 700;
+        }
+
+        code {
+            background: #eef2f7;
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+    </style>
+    <script>
+        window.location.replace("/test_websocket_client.html");
+    </script>
+</head>
+<body>
+    <div class="wrap">
+        <div class="card">
+            <h1>Baimir Local Frontend</h1>
+            <p>Redirecting to the local test client.</p>
+            <p>If redirect does not happen, open <a href="/test_websocket_client.html">/test_websocket_client.html</a>.</p>
+            <p>Backend API is available at <code>http://localhost:8080/api/v1</code>.</p>
+            <a class="button" href="/test_websocket_client.html">Open Client</a>
+        </div>
+    </div>
+</body>
+</html>

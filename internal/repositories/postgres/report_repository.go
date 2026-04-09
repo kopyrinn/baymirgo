@@ -300,13 +300,34 @@ func (r *ReportRepository) GetPendingReports(ctx context.Context, limit int64) (
 
 // UpdateStatus updates the status of a report
 func (r *ReportRepository) UpdateStatus(ctx context.Context, id int64, status entities.ReportStatus, errorMsg string) error {
-	query := `
-		UPDATE reports
-		SET status = $2, error_msg = $3, updated_at = $4
-		WHERE id = $1`
-
 	now := time.Now()
-	result, err := r.db.ExecContext(ctx, query, id, string(status), errorMsg, now.Format(time.RFC3339))
+	var (
+		query  string
+		result sql.Result
+		err    error
+	)
+
+	switch status {
+	case entities.ReportStatusPending, entities.ReportStatusCancelled, entities.ReportStatusFailed:
+		query = `
+			UPDATE reports
+			SET status = $2, error_msg = $3, file_path = '', file_size = 0, record_count = 0,
+			    started_at = NULL, completed_at = NULL, updated_at = $4
+			WHERE id = $1`
+		result, err = r.db.ExecContext(ctx, query, id, string(status), errorMsg, now.Format(time.RFC3339))
+	case entities.ReportStatusProcessing:
+		query = `
+			UPDATE reports
+			SET status = $2, error_msg = $3, completed_at = NULL,
+			    started_at = COALESCE(started_at, $4), updated_at = $5
+			WHERE id = $1`
+		result, err = r.db.ExecContext(ctx, query, id, string(status), errorMsg, now.Format(time.RFC3339), now.Format(time.RFC3339))
+	case entities.ReportStatusCompleted:
+		return fmt.Errorf("use MarkAsCompleted to complete reports")
+	default:
+		return fmt.Errorf("unsupported report status: %s", status)
+	}
+
 	if err != nil {
 		r.logger.Errorf("Failed to update report status %d: %v", id, err)
 		return fmt.Errorf("failed to update report status: %w", err)
@@ -385,7 +406,8 @@ func (r *ReportRepository) MarkAsCompleted(ctx context.Context, id int64, filePa
 func (r *ReportRepository) MarkAsFailed(ctx context.Context, id int64, errorMsg string) error {
 	query := `
 		UPDATE reports
-		SET status = 'failed', error_msg = $2, updated_at = $3
+		SET status = 'failed', error_msg = $2, file_path = '', file_size = 0, record_count = 0,
+		    started_at = NULL, completed_at = NULL, updated_at = $3
 		WHERE id = $1`
 
 	now := time.Now()

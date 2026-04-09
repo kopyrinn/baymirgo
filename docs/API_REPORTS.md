@@ -102,11 +102,11 @@ Authorization: Bearer <access_token>
 }
 ```
 
-### Generate Report
+### Create Report
 
 **POST** `/reports`
 
-Generates a new report based on specified parameters.
+Creates a report definition. For predefined safe reports, prefer `/reports/predefined/*` endpoints.
 
 **Request Headers:**
 ```
@@ -117,11 +117,12 @@ Content-Type: application/json
 **Request Body:**
 ```json
 {
-  "type": "string (required, enum: financial_summary|performance_metrics|user_activity|machine_utilization|repair_analytics|custom)",
-  "title": "string (required)",
+  "name": "string (required)",
   "description": "string (optional)",
-  "parameters": "object (required)",
-  "format": "string (optional, enum: pdf|csv|xlsx|json, default: pdf)"
+  "type": "string (required, enum: requests|offers|repairs|machines|users|revenue|performance|custom)",
+  "parameters": "string (optional, JSON-encoded object)",
+  "query": "string (required for generic /reports endpoint; admin-only for custom SQL)",
+  "format": "string (required, enum: json|csv)"
 }
 ```
 
@@ -129,19 +130,16 @@ Content-Type: application/json
 ```json
 {
   "success": true,
-  "message": "Report generation started",
   "report": {
     "id": 2,
-    "type": "performance_metrics",
-    "title": "Q4 2024 Performance Report",
-    "description": "Quarterly performance analysis with KPIs and trends",
+    "name": "Q1 2025 Repairs Report",
+    "type": "repairs",
+    "description": "Quarterly repairs analysis",
     "status": "pending",
-    "file_path": null,
-    "file_size": null,
-    "parameters": "{\"quarter\": \"Q4-2024\", \"include_trends\": true}",
+    "format": "json",
+    "parameters": "{\"quarter\": \"Q1-2025\"}",
     "created_by": 1,
     "created_at": "2025-01-15T11:00:00Z",
-    "completed_at": null,
     "updated_at": "2025-01-15T11:00:00Z"
   }
 }
@@ -159,7 +157,7 @@ Content-Type: application/json
 
 **GET** `/reports/{id}/download`
 
-Downloads the generated report file.
+Returns the generated report path for a completed report.
 
 **Request Headers:**
 ```
@@ -170,12 +168,10 @@ Authorization: Bearer <access_token>
 - `id` (integer, required): Report ID
 
 **Response 200 - Success:**
-```
-Content-Type: application/pdf (or appropriate MIME type)
-Content-Disposition: attachment; filename="financial_summary_202501.pdf"
-Content-Length: 1048576
-
-[Binary file content]
+```json
+{
+  "download_url": "generated_reports/report_2_1736939100.json"
+}
 ```
 
 **Response 404 - Not Found:**

@@ -79,21 +79,55 @@ func (p RequestPriority) String() string {
 	return string(p)
 }
 
+// RequestSource describes how the repair request was created.
+type RequestSource string
+
+const (
+	RequestSourceMarketplace      RequestSource = "marketplace"
+	RequestSourceAvailabilitySlot RequestSource = "availability_slot"
+)
+
+// ValidRequestSources returns all supported request sources.
+func ValidRequestSources() []RequestSource {
+	return []RequestSource{
+		RequestSourceMarketplace,
+		RequestSourceAvailabilitySlot,
+	}
+}
+
+// IsValid checks if the request source is supported.
+func (s RequestSource) IsValid() bool {
+	for _, source := range ValidRequestSources() {
+		if s == source {
+			return true
+		}
+	}
+	return false
+}
+
+// String returns string representation of request source.
+func (s RequestSource) String() string {
+	return string(s)
+}
+
 // Request represents a repair request in the system
 type Request struct {
-	ID          int64           `json:"id" db:"id"`
-	CustomerID  int64           `json:"customer_id" db:"customer_id"`
-	MachineID   int64           `json:"machine_id" db:"machine_id"`
-	Title       string          `json:"title" db:"title"`
-	Description string          `json:"description" db:"description"`
-	Status      RequestStatus   `json:"status" db:"status"`
-	Priority    RequestPriority `json:"priority" db:"priority"`
-	Location    string          `json:"location" db:"location"`
-	Attachments []string        `json:"attachments" db:"attachments"`
-	Budget      *float64        `json:"budget,omitempty" db:"budget"`
-	Deadline    *time.Time      `json:"deadline,omitempty" db:"deadline"`
-	CreatedAt   time.Time       `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time       `json:"updated_at" db:"updated_at"`
+	ID                       int64           `json:"id" db:"id"`
+	CustomerID               int64           `json:"customer_id" db:"customer_id"`
+	MachineID                int64           `json:"machine_id" db:"machine_id"`
+	TargetEngineerID         *int64          `json:"target_engineer_id,omitempty" db:"target_engineer_id"`
+	SourceAvailabilitySlotID *int64          `json:"source_availability_slot_id,omitempty" db:"source_availability_slot_id"`
+	RequestSource            RequestSource   `json:"request_source" db:"request_source"`
+	Title                    string          `json:"title" db:"title"`
+	Description              string          `json:"description" db:"description"`
+	Status                   RequestStatus   `json:"status" db:"status"`
+	Priority                 RequestPriority `json:"priority" db:"priority"`
+	Location                 string          `json:"location" db:"location"`
+	Attachments              []string        `json:"attachments" db:"attachments"`
+	Budget                   *float64        `json:"budget,omitempty" db:"budget"`
+	Deadline                 *time.Time      `json:"deadline,omitempty" db:"deadline"`
+	CreatedAt                time.Time       `json:"created_at" db:"created_at"`
+	UpdatedAt                time.Time       `json:"updated_at" db:"updated_at"`
 
 	// Related entities (populated by joins)
 	Customer *User    `json:"customer,omitempty" db:"-"`
@@ -132,6 +166,23 @@ func (r *Request) Validate() error {
 
 	if !r.Priority.IsValid() {
 		return fmt.Errorf("invalid priority: %s", r.Priority)
+	}
+
+	if r.RequestSource == "" {
+		r.RequestSource = RequestSourceMarketplace
+	}
+
+	if !r.RequestSource.IsValid() {
+		return fmt.Errorf("invalid request source: %s", r.RequestSource)
+	}
+
+	if r.RequestSource == RequestSourceAvailabilitySlot {
+		if r.TargetEngineerID == nil || *r.TargetEngineerID <= 0 {
+			return fmt.Errorf("target engineer ID is required for availability slot requests")
+		}
+		if r.SourceAvailabilitySlotID == nil || *r.SourceAvailabilitySlotID <= 0 {
+			return fmt.Errorf("source availability slot ID is required for availability slot requests")
+		}
 	}
 
 	if strings.TrimSpace(r.Location) == "" {
@@ -196,15 +247,17 @@ func (r *Request) IsCompleted() bool {
 
 // RequestFilter represents filters for listing requests
 type RequestFilter struct {
-	CustomerID *int64          `json:"customer_id,omitempty"`
-	MachineID  *int64          `json:"machine_id,omitempty"`
-	Status     *RequestStatus  `json:"status,omitempty"`
-	Priority   *RequestPriority `json:"priority,omitempty"`
-	Search     string          `json:"search,omitempty"`
-	DateFrom   *time.Time      `json:"date_from,omitempty"`
-	DateTo     *time.Time      `json:"date_to,omitempty"`
-	Limit      int64           `json:"limit,omitempty"`
-	Offset     int64           `json:"offset,omitempty"`
+	CustomerID       *int64           `json:"customer_id,omitempty"`
+	MachineID        *int64           `json:"machine_id,omitempty"`
+	TargetEngineerID *int64           `json:"target_engineer_id,omitempty"`
+	Status           *RequestStatus   `json:"status,omitempty"`
+	Priority         *RequestPriority `json:"priority,omitempty"`
+	RequestSource    *RequestSource   `json:"request_source,omitempty"`
+	Search           string           `json:"search,omitempty"`
+	DateFrom         *time.Time       `json:"date_from,omitempty"`
+	DateTo           *time.Time       `json:"date_to,omitempty"`
+	Limit            int64            `json:"limit,omitempty"`
+	Offset           int64            `json:"offset,omitempty"`
 }
 
 // RequestRepository defines the interface for request data operations

@@ -13,12 +13,18 @@ import (
 
 // CreateUserRequest represents request to create a user
 type CreateUserRequest struct {
-	Name     string `json:"name" validate:"required,min=2,max=100"`
-	Surname  string `json:"surname" validate:"required,min=2,max=100"`
-	Email    string `json:"email" validate:"required,email"`
-	Phone    string `json:"phone" validate:"required,min=10,max=20"`
-	Role     string `json:"role" validate:"required,oneof=customer engineer admin"`
-	Password string `json:"password,omitempty" validate:"omitempty,min=8"`
+	Name             string `json:"name" validate:"required,min=2,max=100"`
+	Surname          string `json:"surname" validate:"required,min=2,max=100"`
+	Email            string `json:"email" validate:"required,email"`
+	Phone            string `json:"phone" validate:"required,min=10,max=20"`
+	Role             string `json:"role" validate:"required,oneof=customer engineer admin"`
+	Password         string `json:"password,omitempty" validate:"omitempty,min=8"`
+	CompanyName      string `json:"company_name,omitempty"`
+	ExperienceYears  int    `json:"experience_years,omitempty"`
+	Specialization   string `json:"specialization,omitempty"`
+	PrimaryEquipment string `json:"primary_equipment,omitempty"`
+	WorkTypes        string `json:"work_types,omitempty"`
+	KnownMachines    string `json:"known_machines,omitempty"`
 }
 
 // Validate validates create user request
@@ -43,12 +49,18 @@ func (r *CreateUserRequest) Validate() error {
 
 // UpdateUserRequest represents request to update a user
 type UpdateUserRequest struct {
-	Name     string `json:"name,omitempty" validate:"omitempty,min=2,max=100"`
-	Surname  string `json:"surname,omitempty" validate:"omitempty,min=2,max=100"`
-	Email    string `json:"email,omitempty" validate:"omitempty,email"`
-	Phone    string `json:"phone,omitempty" validate:"omitempty,min=10,max=20"`
-	Role     string `json:"role,omitempty" validate:"omitempty,oneof=customer engineer admin"`
-	Password string `json:"password,omitempty" validate:"omitempty,min=8"`
+	Name             string `json:"name,omitempty" validate:"omitempty,min=2,max=100"`
+	Surname          string `json:"surname,omitempty" validate:"omitempty,min=2,max=100"`
+	Email            string `json:"email,omitempty" validate:"omitempty,email"`
+	Phone            string `json:"phone,omitempty" validate:"omitempty,min=10,max=20"`
+	Role             string `json:"role,omitempty" validate:"omitempty,oneof=customer engineer admin"`
+	Password         string `json:"password,omitempty" validate:"omitempty,min=8"`
+	CompanyName      *string `json:"company_name,omitempty"`
+	ExperienceYears  *int    `json:"experience_years,omitempty"`
+	Specialization   *string `json:"specialization,omitempty"`
+	PrimaryEquipment *string `json:"primary_equipment,omitempty"`
+	WorkTypes        *string `json:"work_types,omitempty"`
+	KnownMachines    *string `json:"known_machines,omitempty"`
 }
 
 // Validate validates update user request
@@ -103,14 +115,20 @@ func (uc *UserUseCaseImpl) CreateUser(ctx context.Context, req *CreateUserReques
 
 	// Create user entity
 	user := &entities.User{
-		Name:         req.Name,
-		Surname:      req.Surname,
-		Email:        req.Email,
-		Phone:        req.Phone,
-		Role:         req.Role,
-		PasswordHash: hashedPassword,
-		CreatedAt:    time.Now(),
-		UpdatedAt:    time.Now(),
+		Name:             req.Name,
+		Surname:          req.Surname,
+		Email:            req.Email,
+		Phone:            req.Phone,
+		Role:             req.Role,
+		CompanyName:      req.CompanyName,
+		ExperienceYears:  req.ExperienceYears,
+		Specialization:   req.Specialization,
+		PrimaryEquipment: req.PrimaryEquipment,
+		WorkTypes:        req.WorkTypes,
+		KnownMachines:    req.KnownMachines,
+		PasswordHash:     hashedPassword,
+		CreatedAt:        time.Now(),
+		UpdatedAt:        time.Now(),
 	}
 
 	// Validate user entity
@@ -207,6 +225,24 @@ func (uc *UserUseCaseImpl) UpdateUser(ctx context.Context, id int64, req *Update
 	}
 	if req.Role != "" {
 		user.Role = req.Role
+	}
+	if req.CompanyName != nil {
+		user.CompanyName = *req.CompanyName
+	}
+	if req.ExperienceYears != nil {
+		user.ExperienceYears = *req.ExperienceYears
+	}
+	if req.Specialization != nil {
+		user.Specialization = *req.Specialization
+	}
+	if req.PrimaryEquipment != nil {
+		user.PrimaryEquipment = *req.PrimaryEquipment
+	}
+	if req.WorkTypes != nil {
+		user.WorkTypes = *req.WorkTypes
+	}
+	if req.KnownMachines != nil {
+		user.KnownMachines = *req.KnownMachines
 	}
 
 	// Update password if provided

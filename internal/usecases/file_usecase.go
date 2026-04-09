@@ -24,56 +24,236 @@ type FileStorage interface {
 
 // FileUseCaseImpl implements FileUseCase
 type FileUseCaseImpl struct {
-	fileRepo    entities.FileRepository
-	userRepo    entities.UserRepository
-	machineRepo entities.MachineRepository
-	requestRepo entities.RequestRepository
-	offerRepo   entities.OfferRepository
-	storage     FileStorage
-	logger      *logger.Logger
+	fileRepo          entities.FileRepository
+	userRepo          entities.UserRepository
+	machineRepo       entities.MachineRepository
+	requestRepo       entities.RequestRepository
+	offerRepo         entities.OfferRepository
+	repairHistoryRepo entities.RepairHistoryRepository
+	messageRepo       entities.MessageRepository
+	storage           FileStorage
+	logger            *logger.Logger
 }
 
 // NewFileUseCase creates a new file use case
-func NewFileUseCase(fileRepo entities.FileRepository, userRepo entities.UserRepository, machineRepo entities.MachineRepository, requestRepo entities.RequestRepository, offerRepo entities.OfferRepository, storage FileStorage, logger *logger.Logger) FileUseCase {
+func NewFileUseCase(
+	fileRepo entities.FileRepository,
+	userRepo entities.UserRepository,
+	machineRepo entities.MachineRepository,
+	requestRepo entities.RequestRepository,
+	offerRepo entities.OfferRepository,
+	repairHistoryRepo entities.RepairHistoryRepository,
+	messageRepo entities.MessageRepository,
+	storage FileStorage,
+	logger *logger.Logger,
+) FileUseCase {
 	return &FileUseCaseImpl{
-		fileRepo:    fileRepo,
-		userRepo:    userRepo,
-		machineRepo: machineRepo,
-		requestRepo: requestRepo,
-		offerRepo:   offerRepo,
-		storage:     storage,
-		logger:      logger,
+		fileRepo:          fileRepo,
+		userRepo:          userRepo,
+		machineRepo:       machineRepo,
+		requestRepo:       requestRepo,
+		offerRepo:         offerRepo,
+		repairHistoryRepo: repairHistoryRepo,
+		messageRepo:       messageRepo,
+		storage:           storage,
+		logger:            logger,
 	}
 }
 
+func (uc *FileUseCaseImpl) canAccessRequest(ctx context.Context, requestID int64, userID int64, userRole string) (bool, error) {
+	if userRole == "admin" {
+		return true, nil
+	}
+
+	request, err := uc.requestRepo.GetByID(ctx, requestID)
+	if err != nil {
+		return false, err
+	}
+	if request == nil {
+		return false, nil
+	}
+
+	if request.CustomerID == userID {
+		return true, nil
+	}
+
+	if userRole != "engineer" {
+		return false, nil
+	}
+
+	if request.Status == entities.RequestStatusPending {
+		return true, nil
+	}
+
+	offers, err := uc.offerRepo.GetByRequestID(ctx, requestID, 100, 0)
+	if err != nil {
+		return false, err
+	}
+
+	for _, offer := range offers {
+		if offer.EngineerID == userID {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+func (uc *FileUseCaseImpl) canAccessOffer(ctx context.Context, offerID int64, userID int64, userRole string) (bool, error) {
+	if userRole == "admin" {
+		return true, nil
+	}
+
+	offer, err := uc.offerRepo.GetByID(ctx, offerID)
+	if err != nil {
+		return false, err
+	}
+	if offer == nil {
+		return false, nil
+	}
+
+	if offer.EngineerID == userID {
+		return true, nil
+	}
+
+	request, err := uc.requestRepo.GetByID(ctx, offer.RequestID)
+	if err != nil {
+		return false, err
+	}
+
+	return request != nil && request.CustomerID == userID, nil
+}
+
+func (uc *FileUseCaseImpl) canAccessRepairHistory(ctx context.Context, repairHistoryID int64, userID int64, userRole string) (bool, error) {
+	if userRole == "admin" {
+		return true, nil
+	}
+
+	repairHistory, err := uc.repairHistoryRepo.GetByID(ctx, repairHistoryID)
+	if err != nil {
+		return false, err
+	}
+	if repairHistory == nil {
+		return false, nil
+	}
+
+	return repairHistory.CustomerID == userID || repairHistory.EngineerID == userID, nil
+}
+
+func (uc *FileUseCaseImpl) canAccessMessage(ctx context.Context, messageID int64, userID int64, userRole string) (bool, error) {
+	if userRole == "admin" {
+		return true, nil
+	}
+
+	message, err := uc.messageRepo.GetByID(ctx, messageID)
+	if err != nil {
+		return false, err
+	}
+	if message == nil {
+		return false, nil
+	}
+
+	if message.SenderID == userID {
+		return true, nil
+	}
+
+	if message.ReceiverID != nil {
+		return *message.ReceiverID == userID, nil
+	}
+
+	return uc.canAccessRequest(ctx, message.RequestID, userID, userRole)
+}
+
 // canAccessFile checks if user can access a file
-func (uc *FileUseCaseImpl) canAccessFile(file *entities.File, userID int64, userRole string) bool {
-	// All authenticated users can access all files
-	// This provides open access to all files for users with valid tokens
-	return true
+func (uc *FileUseCaseImpl) canAccessFile(ctx context.Context, file *entities.File, userID int64, userRole string) bool {
+	if userRole == "admin" || file.UploaderID == userID {
+		return true
+	}
+
+	if file.EntityID == nil {
+		return file.EntityType == "system" && userRole == "admin"
+	}
+
+	switch file.EntityType {
+	case "user":
+		if *file.EntityID == userID {
+			return true
+		}
+
+		// Engineers can publish portfolio machine photos that are visible
+		// to authenticated users choosing a specialist.
+		if file.IsImage() && file.HasTag("public-engineer-portfolio") {
+			profileOwner, err := uc.userRepo.GetByID(ctx, *file.EntityID)
+			return err == nil && profileOwner != nil && profileOwner.Role == string(entities.RoleEngineer)
+		}
+
+		return false
+	case "machine":
+		machine, err := uc.machineRepo.GetByID(ctx, *file.EntityID)
+		if err != nil || machine == nil {
+			return false
+		}
+		return machine.OwnerID == userID
+	case "request":
+		allowed, err := uc.canAccessRequest(ctx, *file.EntityID, userID, userRole)
+		return err == nil && allowed
+	case "offer":
+		allowed, err := uc.canAccessOffer(ctx, *file.EntityID, userID, userRole)
+		return err == nil && allowed
+	case "repair_history":
+		allowed, err := uc.canAccessRepairHistory(ctx, *file.EntityID, userID, userRole)
+		return err == nil && allowed
+	case "message":
+		allowed, err := uc.canAccessMessage(ctx, *file.EntityID, userID, userRole)
+		return err == nil && allowed
+	case "system":
+		return false
+	default:
+		return false
+	}
 }
 
 // canUploadFile checks if user can upload files for an entity
-func (uc *FileUseCaseImpl) canUploadFile(entityType string, entityID *int64, userID int64, userRole string) bool {
-	// Admin can upload files anywhere
+func (uc *FileUseCaseImpl) canUploadFile(ctx context.Context, entityType string, entityID *int64, userID int64, userRole string) bool {
 	if userRole == "admin" {
 		return true
 	}
 
+	if entityID == nil {
+		return false
+	}
+
 	switch entityType {
 	case "user":
-		// Users can upload files to their own profile
-		return entityID != nil && *entityID == userID
-	case "machine", "request", "offer", "repair_history", "message":
-		// For now, allow all authenticated users to upload files
-		// In a real system, you'd check entity-specific permissions
-		return true
+		return *entityID == userID
+	case "machine":
+		machine, err := uc.machineRepo.GetByID(ctx, *entityID)
+		return err == nil && machine != nil && machine.OwnerID == userID
+	case "request":
+		request, err := uc.requestRepo.GetByID(ctx, *entityID)
+		return err == nil && request != nil && request.CustomerID == userID
+	case "offer":
+		offer, err := uc.offerRepo.GetByID(ctx, *entityID)
+		return err == nil && offer != nil && offer.EngineerID == userID
+	case "repair_history":
+		repairHistory, err := uc.repairHistoryRepo.GetByID(ctx, *entityID)
+		return err == nil && repairHistory != nil && (repairHistory.EngineerID == userID || repairHistory.CustomerID == userID)
+	case "message":
+		message, err := uc.messageRepo.GetByID(ctx, *entityID)
+		return err == nil && message != nil && message.SenderID == userID
 	case "system":
-		// Only admins can upload system files
-		return userRole == "admin"
+		return false
 	default:
 		return false
 	}
+}
+
+func (uc *FileUseCaseImpl) canManageFile(ctx context.Context, file *entities.File, userID int64, userRole string) bool {
+	if userRole == "admin" || file.UploaderID == userID {
+		return true
+	}
+
+	return uc.canUploadFile(ctx, file.EntityType, file.EntityID, userID, userRole)
 }
 
 // generateStorageName generates a unique storage name for the file
@@ -99,7 +279,7 @@ func (uc *FileUseCaseImpl) generateStoragePath(entityType string, entityID *int6
 // UploadFile uploads a new file
 func (uc *FileUseCaseImpl) UploadFile(ctx context.Context, fileHeader *multipart.FileHeader, entityType string, entityID *int64, description string, tags []string, userID int64, userRole string) (*entities.File, error) {
 	// Check permissions
-	if !uc.canUploadFile(entityType, entityID, userID, userRole) {
+	if !uc.canUploadFile(ctx, entityType, entityID, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot upload files for this entity")
 	}
 
@@ -195,7 +375,7 @@ func (uc *FileUseCaseImpl) GetFile(ctx context.Context, id int64, userID int64, 
 	}
 
 	// Check permissions
-	if !uc.canAccessFile(file, userID, userRole) {
+	if !uc.canAccessFile(ctx, file, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot access this file")
 	}
 
@@ -215,7 +395,7 @@ func (uc *FileUseCaseImpl) UpdateFile(ctx context.Context, file *entities.File, 
 	}
 
 	// Check permissions
-	if !uc.canAccessFile(existingFile, userID, userRole) {
+	if !uc.canManageFile(ctx, existingFile, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot update this file")
 	}
 
@@ -253,7 +433,7 @@ func (uc *FileUseCaseImpl) DeleteFile(ctx context.Context, id int64, userID int6
 	}
 
 	// Check permissions
-	if !uc.canAccessFile(file, userID, userRole) {
+	if !uc.canManageFile(ctx, file, userID, userRole) {
 		return fmt.Errorf("access denied: user cannot delete this file")
 	}
 
@@ -344,7 +524,7 @@ func (uc *FileUseCaseImpl) ListFiles(ctx context.Context, filter entities.FileFi
 	// Filter files based on access permissions
 	accessibleFiles := make([]*entities.File, 0, len(files))
 	for _, file := range files {
-		if uc.canAccessFile(file, userID, userRole) {
+		if uc.canAccessFile(ctx, file, userID, userRole) {
 			accessibleFiles = append(accessibleFiles, file)
 		}
 	}
@@ -354,10 +534,47 @@ func (uc *FileUseCaseImpl) ListFiles(ctx context.Context, filter entities.FileFi
 
 // GetFilesByEntity gets files for a specific entity
 func (uc *FileUseCaseImpl) GetFilesByEntity(ctx context.Context, entityType string, entityID int64, userID int64, userRole string, limit, offset int64) ([]*entities.File, error) {
-	// Check if user can access files for this entity
-	if userRole != "admin" {
-		// For now, allow access to all entity files for authenticated users
-		// In a real system, you'd check entity-specific permissions
+	// Check if user can access the parent entity before listing files
+	switch entityType {
+	case "machine":
+		if userRole != "admin" {
+			machine, err := uc.machineRepo.GetByID(ctx, entityID)
+			if err != nil || machine == nil || machine.OwnerID != userID {
+				return nil, fmt.Errorf("access denied: user cannot access files for this machine")
+			}
+		}
+	case "request":
+		allowed, err := uc.canAccessRequest(ctx, entityID, userID, userRole)
+		if err != nil {
+			return nil, fmt.Errorf("failed to validate request access: %w", err)
+		}
+		if !allowed {
+			return nil, fmt.Errorf("access denied: user cannot access files for this request")
+		}
+	case "offer":
+		allowed, err := uc.canAccessOffer(ctx, entityID, userID, userRole)
+		if err != nil {
+			return nil, fmt.Errorf("failed to validate offer access: %w", err)
+		}
+		if !allowed {
+			return nil, fmt.Errorf("access denied: user cannot access files for this offer")
+		}
+	case "repair_history":
+		allowed, err := uc.canAccessRepairHistory(ctx, entityID, userID, userRole)
+		if err != nil {
+			return nil, fmt.Errorf("failed to validate repair history access: %w", err)
+		}
+		if !allowed {
+			return nil, fmt.Errorf("access denied: user cannot access files for this repair history")
+		}
+	case "message":
+		allowed, err := uc.canAccessMessage(ctx, entityID, userID, userRole)
+		if err != nil {
+			return nil, fmt.Errorf("failed to validate message access: %w", err)
+		}
+		if !allowed {
+			return nil, fmt.Errorf("access denied: user cannot access files for this message")
+		}
 	}
 
 	files, err := uc.fileRepo.GetByEntity(ctx, entityType, entityID, limit, offset)
@@ -368,7 +585,7 @@ func (uc *FileUseCaseImpl) GetFilesByEntity(ctx context.Context, entityType stri
 	// Filter files based on access permissions
 	accessibleFiles := make([]*entities.File, 0, len(files))
 	for _, file := range files {
-		if uc.canAccessFile(file, userID, userRole) {
+		if uc.canAccessFile(ctx, file, userID, userRole) {
 			accessibleFiles = append(accessibleFiles, file)
 		}
 	}
@@ -401,7 +618,7 @@ func (uc *FileUseCaseImpl) GetFilesByTags(ctx context.Context, tags []string, us
 	// Filter files based on access permissions
 	accessibleFiles := make([]*entities.File, 0, len(files))
 	for _, file := range files {
-		if uc.canAccessFile(file, userID, userRole) {
+		if uc.canAccessFile(ctx, file, userID, userRole) {
 			accessibleFiles = append(accessibleFiles, file)
 		}
 	}
@@ -429,7 +646,7 @@ func (uc *FileUseCaseImpl) GetFilesByStoragePaths(ctx context.Context, storagePa
 		}
 
 		// Check permissions
-		if !uc.canAccessFile(file, userID, userRole) {
+		if !uc.canAccessFile(ctx, file, userID, userRole) {
 			uc.logger.Warnf("User %d does not have access to file %d", userID, file.ID)
 			continue
 		}
@@ -469,7 +686,7 @@ func (uc *FileUseCaseImpl) UpdateFileStatus(ctx context.Context, id int64, statu
 	}
 
 	// Check permissions
-	if !uc.canAccessFile(file, userID, userRole) {
+	if !uc.canManageFile(ctx, file, userID, userRole) {
 		return fmt.Errorf("access denied: user cannot update this file")
 	}
 

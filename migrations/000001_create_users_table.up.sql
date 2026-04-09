@@ -6,6 +6,12 @@ CREATE TABLE users (
     email VARCHAR(255) UNIQUE NOT NULL,
     phone VARCHAR(20) NOT NULL,
     role user_role NOT NULL DEFAULT 'customer',
+    company_name VARCHAR(255) NOT NULL DEFAULT '',
+    experience_years INTEGER NOT NULL DEFAULT 0,
+    specialization TEXT NOT NULL DEFAULT '',
+    primary_equipment TEXT NOT NULL DEFAULT '',
+    work_types TEXT NOT NULL DEFAULT '',
+    known_machines TEXT NOT NULL DEFAULT '',
     password_hash VARCHAR(255) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP

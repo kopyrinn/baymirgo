@@ -27,15 +27,21 @@ func NewUserRepository(db *sqlx.DB, logger *logger.Logger) *UserRepository {
 // Create creates a new user
 func (r *UserRepository) Create(ctx context.Context, user *entities.User) (*entities.User, error) {
 	query := `
-		INSERT INTO users (name, surname, email, phone, role, password_hash, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO users (
+			name, surname, email, phone, role, company_name, experience_years,
+			specialization, primary_equipment, work_types, known_machines,
+			password_hash, created_at, updated_at
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING id, created_at, updated_at`
 
 	var createdUser entities.User = *user
 	
 	err := r.db.QueryRowContext(ctx, query,
-		user.Name, user.Surname, user.Email, user.Phone,
-		user.Role, user.PasswordHash, user.CreatedAt, user.UpdatedAt,
+		user.Name, user.Surname, user.Email, user.Phone, user.Role,
+		user.CompanyName, user.ExperienceYears, user.Specialization,
+		user.PrimaryEquipment, user.WorkTypes, user.KnownMachines,
+		user.PasswordHash, user.CreatedAt, user.UpdatedAt,
 	).Scan(&createdUser.ID, &createdUser.CreatedAt, &createdUser.UpdatedAt)
 
 	if err != nil {
@@ -50,7 +56,9 @@ func (r *UserRepository) Create(ctx context.Context, user *entities.User) (*enti
 // GetByID retrieves a user by ID
 func (r *UserRepository) GetByID(ctx context.Context, id int64) (*entities.User, error) {
 	query := `
-		SELECT id, name, surname, email, phone, role, password_hash, created_at, updated_at
+		SELECT id, name, surname, email, phone, role, company_name, experience_years,
+		       specialization, primary_equipment, work_types, known_machines,
+		       password_hash, created_at, updated_at
 		FROM users 
 		WHERE id = $1`
 
@@ -70,7 +78,9 @@ func (r *UserRepository) GetByID(ctx context.Context, id int64) (*entities.User,
 // GetByEmail retrieves a user by email
 func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*entities.User, error) {
 	query := `
-		SELECT id, name, surname, email, phone, role, password_hash, created_at, updated_at
+		SELECT id, name, surname, email, phone, role, company_name, experience_years,
+		       specialization, primary_equipment, work_types, known_machines,
+		       password_hash, created_at, updated_at
 		FROM users 
 		WHERE email = $1`
 
@@ -91,13 +101,18 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*entitie
 func (r *UserRepository) Update(ctx context.Context, user *entities.User) (*entities.User, error) {
 	query := `
 		UPDATE users 
-		SET name = $2, surname = $3, email = $4, phone = $5, role = $6, password_hash = $7, updated_at = $8
+		SET name = $2, surname = $3, email = $4, phone = $5, role = $6,
+		    company_name = $7, experience_years = $8, specialization = $9,
+		    primary_equipment = $10, work_types = $11, known_machines = $12,
+		    password_hash = $13, updated_at = $14
 		WHERE id = $1
 		RETURNING created_at, updated_at`
 
 	err := r.db.QueryRowContext(ctx, query,
-		user.ID, user.Name, user.Surname, user.Email, user.Phone,
-		user.Role, user.PasswordHash, user.UpdatedAt,
+		user.ID, user.Name, user.Surname, user.Email, user.Phone, user.Role,
+		user.CompanyName, user.ExperienceYears, user.Specialization,
+		user.PrimaryEquipment, user.WorkTypes, user.KnownMachines,
+		user.PasswordHash, user.UpdatedAt,
 	).Scan(&user.CreatedAt, &user.UpdatedAt)
 
 	if err != nil {
@@ -138,7 +153,9 @@ func (r *UserRepository) Delete(ctx context.Context, id int64) error {
 // List retrieves users with pagination and filtering
 func (r *UserRepository) List(ctx context.Context, filter entities.UserFilter) ([]*entities.User, error) {
 	query := `
-		SELECT id, name, surname, email, phone, role, password_hash, created_at, updated_at
+		SELECT id, name, surname, email, phone, role, company_name, experience_years,
+		       specialization, primary_equipment, work_types, known_machines,
+		       password_hash, created_at, updated_at
 		FROM users 
 		WHERE 1=1`
 	
@@ -229,7 +246,9 @@ func (r *UserRepository) Count(ctx context.Context, filter entities.UserFilter) 
 // GetByRole retrieves users by role
 func (r *UserRepository) GetByRole(ctx context.Context, role string) ([]*entities.User, error) {
 	query := `
-		SELECT id, name, surname, email, phone, role, password_hash, created_at, updated_at
+		SELECT id, name, surname, email, phone, role, company_name, experience_years,
+		       specialization, primary_equipment, work_types, known_machines,
+		       password_hash, created_at, updated_at
 		FROM users 
 		WHERE role = $1
 		ORDER BY created_at DESC`

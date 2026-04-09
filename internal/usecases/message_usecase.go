@@ -42,6 +42,8 @@ type MessageUseCaseImpl struct {
 	messageRepo entities.MessageRepository
 	requestRepo entities.RequestRepository
 	userRepo    entities.UserRepository
+	offerRepo   entities.OfferRepository
+	notificationUseCase NotificationUseCase
 	wsHub       WebSocketHub
 	logger      *logger.Logger
 }
@@ -56,14 +58,18 @@ func NewMessageUseCase(
 	messageRepo entities.MessageRepository,
 	requestRepo entities.RequestRepository,
 	userRepo entities.UserRepository,
+	offerRepo entities.OfferRepository,
+	notificationUseCase NotificationUseCase,
 	logger *logger.Logger,
 ) MessageUseCaseInterface {
 	return &MessageUseCaseImpl{
-		messageRepo: messageRepo,
-		requestRepo: requestRepo,
-		userRepo:    userRepo,
-		wsHub:       nil, // Will be set later via SetWebSocketHub
-		logger:      logger,
+		messageRepo:         messageRepo,
+		requestRepo:         requestRepo,
+		userRepo:            userRepo,
+		offerRepo:           offerRepo,
+		notificationUseCase: notificationUseCase,
+		wsHub:               nil, // Will be set later via SetWebSocketHub
+		logger:              logger,
 	}
 }
 
@@ -122,6 +128,13 @@ func (uc *MessageUseCaseImpl) CreateMessage(ctx context.Context, message *entiti
 
 	uc.logger.Infof("Message created successfully: ID=%d, RequestID=%d, SenderID=%d",
 		createdMessage.ID, createdMessage.RequestID, createdMessage.SenderID)
+
+	if uc.notificationUseCase != nil && createdMessage.Type != entities.MessageTypeSystem {
+		if err := uc.notificationUseCase.NotifyNewMessage(ctx, createdMessage); err != nil {
+			uc.logger.Warnf("Failed to create notification for message %d: %v", createdMessage.ID, err)
+		}
+	}
+
 	return createdMessage, nil
 }
 
@@ -246,9 +259,17 @@ func (uc *MessageUseCaseImpl) canAccessRequest(request *entities.Request, userID
 
 	// Engineers can access if they have an accepted offer for this request
 	if userRole == "engineer" {
-		// This would require checking offers, but for now we'll allow all engineers
-		// to participate in conversations for requests they can see
-		return true
+		offers, err := uc.offerRepo.GetByRequestID(context.Background(), request.ID, 100, 0)
+		if err != nil {
+			uc.logger.Warnf("Failed to get offers for request %d during message access check: %v", request.ID, err)
+			return false
+		}
+
+		for _, offer := range offers {
+			if offer.EngineerID == userID {
+				return true
+			}
+		}
 	}
 
 	return false

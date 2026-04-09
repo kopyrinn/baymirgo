@@ -771,8 +771,9 @@ Authorization: Bearer <access_token>
   "name": "Monthly Repair Report",
   "description": "Summary of all repairs completed this month",
   "type": "repairs",
-  "format": "pdf",
+  "format": "json",
   "parameters": "{\"month\": \"2025-01\", \"include_costs\": true}",
+  "query": "SELECT * FROM repair_history WHERE created_at >= '2025-01-01T00:00:00Z'",
   "expires_at": "2025-02-15T10:00:00Z"
 }
 ```
@@ -788,7 +789,7 @@ Authorization: Bearer <access_token>
     "description": "Summary of all repairs completed this month",
     "type": "repairs",
     "status": "pending",
-    "format": "pdf",
+    "format": "json",
     "created_by": 1,
     "parameters": "{\"month\": \"2025-01\", \"include_costs\": true}",
     "created_at": "2025-01-15T10:00:00Z"
@@ -843,10 +844,8 @@ Authorization: Bearer <access_token>
 **Request Body:**
 ```json
 {
-  "status": "completed",
-  "file_path": "reports/2025/01/15/monthly-repair-report.pdf",
-  "file_size": 2048000,
-  "record_count": 150
+  "status": "failed",
+  "error_msg": "report generation timed out"
 }
 ```
 
