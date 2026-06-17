@@ -75,8 +75,8 @@ func (o *Offer) Validate() error {
 		return fmt.Errorf("price cannot be negative")
 	}
 
-	if o.Price > 1000000 {
-		return fmt.Errorf("price cannot exceed 1,000,000")
+	if o.Price > 1000000000 {
+		return fmt.Errorf("price cannot exceed 1,000,000,000")
 	}
 
 	if strings.TrimSpace(o.Description) == "" {

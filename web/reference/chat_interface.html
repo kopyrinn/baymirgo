@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Baimir Chat Interface</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#13a4ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101c22",
+                        "surface-light": "#ffffff",
+                        "surface-dark": "#1a2831",
+                        "text-light": "#0d171b",
+                        "text-dark": "#e7eff3",
+                        "muted-light": "#4c809a",
+                        "muted-dark": "#7b98a9",
+                        "border-light": "#e7eff3",
+                        "border-dark": "#2a3b47",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    fontWeight: {
+                        'thin': 300,
+                        'normal': 400,
+                        'medium': 500,
+                        'bold': 700,
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "0.75rem",
+                        "xl": "1rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark">
+<div class="flex h-screen w-full flex-col">
+<header class="flex items-center justify-between whitespace-nowrap border-b border-border-light dark:border-border-dark px-10 py-3">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-3 text-text-light dark:text-text-dark">
+<svg class="h-6 w-6 text-primary" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M44 4H30.6666V17.3334H17.3334V30.6666H4V44H44V4Z" fill="currentColor"></path></svg>
+<h1 class="text-xl font-bold">Baimir</h1>
+</div>
+<nav class="flex items-center gap-6">
+<a class="text-sm font-medium text-muted-light dark:text-muted-dark hover:text-primary" href="#">Dashboard</a>
+<a class="text-sm font-medium text-text-light dark:text-text-dark hover:text-primary" href="#">Requests</a>
+<a class="text-sm font-medium text-muted-light dark:text-muted-dark hover:text-primary" href="#">Engineers</a>
+<a class="text-sm font-medium text-muted-light dark:text-muted-dark hover:text-primary" href="#">Analytics</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-light dark:text-muted-dark">search</span>
+<input class="h-10 w-64 rounded-lg border-none bg-surface-light dark:bg-surface-dark pl-10 pr-4 text-sm font-normal text-text-light dark:text-text-dark placeholder-muted-light dark:placeholder-muted-dark focus:ring-2 focus:ring-primary" placeholder="Search" type="text"/>
+</div>
+<button class="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface-light dark:bg-surface-dark text-muted-light dark:text-muted-dark hover:bg-primary/10 hover:text-primary">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="h-10 w-10 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDv4hXLRdccq8ZFY-AvGVLCdORNKifpYYFiUkCYzTcypMztHi5l9do2_s0CTBnUFasoKzBZZuoAymWwzOGQz1BAD7g9gLP7gli1hYbeDFlz19OtOq3mH7wnv4NMBD9dTD86GV32BkrYbrCzotezmVsuaJhTjnAq9wjTRaAtmCcaYtiFpswRjSpMaUROQaP8oLzFsRqB0exy-706NtewJHMA6vu28wzS1BDzDn7Q9OfwUEGrEBKip-qz_6jjc_qqqrLwV4zAA9V1QqCC");'></div>
+</div>
+</header>
+<main class="flex flex-1 overflow-hidden">
+<div class="flex flex-1 flex-col p-6">
+<div class="flex flex-col rounded-xl bg-surface-light dark:bg-surface-dark flex-1 shadow-sm">
+<div class="border-b border-border-light dark:border-border-dark p-4">
+<h2 class="text-lg font-bold">Machine Repair Request #12345</h2>
+</div>
+<div class="flex-1 space-y-6 overflow-y-auto p-6">
+<div class="flex items-start gap-4">
+<div class="h-10 w-10 flex-shrink-0 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBFUu0KLjRjpElyFwf2z7s4n71e_cMOiiDndm0qGfo_Q7-wDuv6dXdvnerbHnZyI1QIIZemVFWuZYWJnTON818lN9d1Qc4VMH-tBBUYO_dC8pzxVPpCLm1LlgAVEKVNferbDMi-4s0WrKAzDJG7WldH3XVE2wGDPcctZ9wWOiwqr2nj5wSwnTZgzlF6mHgCCVM_6NTLypoUfsX8whTk2q4vcWacQ7TiDIp_FamJcQA51ggC_Hu2CtXFvZl0v9qxGLpEL859cAAgy45o");'></div>
+<div class="flex flex-col items-start gap-2">
+<p class="text-sm font-medium text-muted-light dark:text-muted-dark">Emily Carter</p>
+<div class="max-w-md rounded-xl rounded-tl-none bg-background-light dark:bg-background-dark px-4 py-3">
+<p class="text-sm font-thin">Hi team, we've got a critical issue with the main production line machine. It's completely down, and we need it fixed ASAP. Can someone take a look?</p>
+</div>
+</div>
+</div>
+<div class="flex items-start justify-end gap-4">
+<div class="flex flex-col items-end gap-2">
+<p class="text-sm font-medium text-muted-light dark:text-muted-dark">David Lee</p>
+<div class="max-w-md rounded-xl rounded-tr-none bg-primary px-4 py-3 text-white">
+<p class="text-sm font-thin">I'm on it. Can you provide more details about the problem? Any error codes or unusual sounds?</p>
+</div>
+</div>
+<div class="h-10 w-10 flex-shrink-0 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuB3EUFg3uzzvFVNMvkmd77PIZ9WKRgg6yiTPDcXy49fSD3BiZSw6B6vTsGYigj-BiSflN6cpI-DxL5VVpI7nVxFWvI5r5FcO98pEiDR79Fen2GTSgsaFQCMhOEcr09zu77KETv52NtYZ3fKRh6k9aIZtHF12Bmzel3iwG_YDwSx4ospXriSThayVe95QzOxg89mYaYt_zU8PMYpjcKF0Fmmr4WXfDj5h-vE05xvjqKSeZlqFFtj4F10FRi8OMPZnErGXuGVATZ1gtTW");'></div>
+</div>
+<div class="flex items-start gap-4">
+<div class="h-10 w-10 flex-shrink-0 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAWHI0s7wMlNmOoOm4jMDU-Px9oOrSoiuagEE4DDxr0sVtSYykbBo8TQnxD4Tl9eDpWwthbpJ8r8B4_hrDkCIVkH77u65UkbahPEDFzsBYrFf-hDKgJQJQuF2kXtiBSWe-gdxtR1goRRVtPpaUS5ZuHlKWLop8-cPmtwhVVP-R3R-zmztOZ0Jn3C38a_e4h1u_OOTKbAr4CTXnUuflThNSWHj4onBRncpqnFNZICaO7djkR63z4ydGjfkAGlL68Q-TcD9ze5aTxEiFn");'></div>
+<div class="flex flex-col items-start gap-2">
+<p class="text-sm font-medium text-muted-light dark:text-muted-dark">Emily Carter</p>
+<div class="max-w-md space-y-2">
+<div class="rounded-xl rounded-tl-none bg-background-light dark:bg-background-dark px-4 py-3">
+<p class="text-sm font-thin">There's a loud grinding noise, and the control panel is showing an E12 error. I've attached a photo of the error message.</p>
+</div>
+<div class="h-48 w-full max-w-xs cursor-pointer rounded-xl bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDX1Phira3WtkFXongIC6OhDJfLFvMZ0ARbaR7gSYi_LCxlhmjWEiPzl4xT24QInRQThF54wPM3407UINvwsIJnT1WNlwBDIDczBjZvf4OT7Dru637qRCLuiDUfUMMVv23bOehj4n7r4g4Gz2hnELKAJwqZzjlNIjhcIJ8n0lH3s9kMG9cX8eP2thmvAkCY2d1ysCcm04Zf9ZVUrJ1ll1ysRvsLOlv_FkmXzQWwOr-Gh9ygWaY2XD7jA1r0dGJigS-8nBwFbzBq-hc4");'></div>
+</div>
+</div>
+</div>
+<div class="flex items-start justify-end gap-4">
+<div class="flex flex-col items-end gap-2">
+<p class="text-sm font-medium text-muted-light dark:text-muted-dark">David Lee</p>
+<div class="max-w-md rounded-xl rounded-tr-none bg-primary px-4 py-3 text-white">
+<p class="text-sm font-thin">Thanks, I see the error. It seems like a motor failure. I'll need to replace the motor. I'll head over to the site now.</p>
+</div>
+</div>
+<div class="h-10 w-10 flex-shrink-0 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDjjMY4jHqVrMZQyuMaLrzXWut6HQfDXfJWFaUCcdb8HwaRkySRklyTIsAFrbpOn7ulAsdiue0pwac2wx0kqgsQBDFO7sgW4JQViSaa0HODvJgkStILhslwMwaPm-Ej2jgxouU5A1M6AwS_cTmJn1vjcqLpGX9yh3JhC4_vyPdkOEv5mTR4XTgZg--hjZIvm_TuoAM5dweN145-FXwbobSybSdMX3P1h3ifL7RCVTXAJG3oMRejv5tTK0wCf7kl6CgoNJMtuPJmSjg5");'></div>
+</div>
+<div class="flex items-start gap-4">
+<div class="h-10 w-10 flex-shrink-0 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBhqbn6Af6yTYvMnJsUM-R4Mbb08VgopgS-Ycub_BEVL7kDZwEZD0T5oQsc3OWTVkMOV_hskLQddsMFb9MhrApNBy1MEejHQbSZwc9CqZVXX9_D4-Y-UBcSBCnCTeV5ZuGILqRacnLxG4FZyscAWrpP_kXfELpPfI7fQsXvzglKLNy2b47m5FjE4NGYEUNXssalv4Mwl-_4xm0kAj9lqtkVMO5HOFgnpdyTVRGd-569f9p3bwKZiRP8aYqR-FAugBOTEO9VZKQcnckg");'></div>
+<div class="flex flex-col items-start gap-2">
+<p class="text-sm font-medium text-muted-light dark:text-muted-dark">Emily Carter</p>
+<div class="max-w-md rounded-xl rounded-tl-none bg-background-light dark:bg-background-dark px-4 py-3">
+<p class="text-sm font-thin">Great, please let me know if you need anything. We'll have the spare motor ready for you.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="border-t border-border-light dark:border-border-dark p-4">
+<div class="relative flex items-center">
+<div class="h-10 w-10 flex-shrink-0 rounded-full bg-cover bg-center mr-4" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAN2w04zTPW7KbFsRcZDFPIhmwIy5XwC3nsbQUVFnink0SXGQuuRJo81QlYvPVJ-fAGoi17LOvVGw2ucWw2Vy9rJPQZhVMlqXqlcKfDDV-cM9ul8McbO0Pj4DrNzQv_VMTFTRO-KgcG7PUFwY_Xn3ZqkZ7feolnSHBi5lcYWA_rLL5duGzXRGr6rbL_ndOT25Td0lge4soF2lM_74D3JuKz-0QV2H6FF7x_e5A_9SflEUBGNExdm652nwvS6fBAjgETWhVpknCFC0pY");'></div>
+<input class="h-12 w-full rounded-lg border-none bg-background-light dark:bg-background-dark pr-28 pl-4 text-sm font-normal text-text-light dark:text-text-dark placeholder-muted-light dark:placeholder-muted-dark focus:ring-2 focus:ring-primary" placeholder="Type a message..." type="text"/>
+<div class="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
+<button class="flex h-8 w-8 items-center justify-center rounded-full text-muted-light dark:text-muted-dark hover:bg-primary/10 hover:text-primary">
+<span class="material-symbols-outlined text-xl">image</span>
+</button>
+<button class="flex h-8 w-8 items-center justify-center rounded-full text-muted-light dark:text-muted-dark hover:bg-primary/10 hover:text-primary">
+<span class="material-symbols-outlined text-xl">attachment</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<aside class="w-96 flex-shrink-0 border-l border-border-light dark:border-border-dark p-6">
+<div class="space-y-6">
+<div>
+<h3 class="text-base font-bold mb-4">Request Details</h3>
+<div class="space-y-3 text-sm">
+<div class="flex justify-between border-t border-border-light dark:border-border-dark pt-3">
+<span class="text-muted-light dark:text-muted-dark">Request ID</span>
+<span class="font-medium">#12345</span>
+</div>
+<div class="flex justify-between border-t border-border-light dark:border-border-dark pt-3">
+<span class="text-muted-light dark:text-muted-dark">Status</span>
+<span class="font-medium">In Progress</span>
+</div>
+<div class="flex justify-between border-t border-border-light dark:border-border-dark pt-3">
+<span class="text-muted-light dark:text-muted-dark">Priority</span>
+<span class="font-medium text-red-500">High</span>
+</div>
+<div class="flex justify-between border-t border-border-light dark:border-border-dark pt-3">
+<span class="text-muted-light dark:text-muted-dark">Machine</span>
+<span class="font-medium">Production Line 1</span>
+</div>
+<div class="flex justify-between border-t border-border-light dark:border-border-dark pt-3">
+<span class="text-muted-light dark:text-muted-dark">Reported By</span>
+<span class="font-medium">Emily Carter</span>
+</div>
+<div class="flex justify-between border-t border-border-light dark:border-border-dark pt-3">
+<span class="text-muted-light dark:text-muted-dark">Date Reported</span>
+<span class="font-medium">2024-07-26</span>
+</div>
+</div>
+</div>
+<div>
+<h3 class="text-base font-bold mb-4">Assigned Engineer</h3>
+<div class="flex items-center gap-4 rounded-lg bg-background-light dark:bg-background-dark p-3">
+<div class="h-12 w-12 flex-shrink-0 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBI-Kqk24RT1ti7TQLkz29r7KLBIr1NPRS8U6xYiDWq5EIpvSIRvgqJ1lUpEuQOyWfq6IA7v0p4evqIYIMF3fMvT77pGHv6vmjio9DGxSCKOqMtb3Gsuzy4_ANKM96VQbJIJDk1XGlZQooAziPAXIjij_EPnzobup-v4uxAr39AcP20wGfUv98uR5ZSPrVDyyeooBjF0IsjLEBIJcFkQnExnarCEnxSig-Ya58QRYUfq47u1dvwt-kEvcRzzXK14o0hIkbejiKAsuy7");'></div>
+<div>
+<p class="font-medium">David Lee</p>
+<p class="text-sm text-muted-light dark:text-muted-dark">Mechanical Engineer</p>
+</div>
+</div>
+</div>
+<div>
+<h3 class="text-base font-bold mb-4">Attachments</h3>
+<div class="space-y-3">
+<a class="flex items-center gap-3 rounded-lg bg-background-light dark:bg-background-dark p-3 hover:bg-primary/10" href="#">
+<div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary">
+<span class="material-symbols-outlined">image</span>
+</div>
+<p class="flex-1 truncate text-sm font-medium">Error_E12.jpg</p>
+</a>
+<a class="flex items-center gap-3 rounded-lg bg-background-light dark:bg-background-dark p-3 hover:bg-primary/10" href="#">
+<div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/20 text-primary">
+<span class="material-symbols-outlined">description</span>
+</div>
+<p class="flex-1 truncate text-sm font-medium">Machine_Diagram.pdf</p>
+</a>
+</div>
+</div>
+</div>
+</aside>
+</main>
+</div>
+
+</body></html>

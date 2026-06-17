@@ -12,18 +12,18 @@ import (
 
 // CreateRequestRequest represents request to create a repair request
 type CreateRequestRequest struct {
-	CustomerID               int64                  `json:"customer_id" validate:"required"`
-	MachineID                int64                  `json:"machine_id" validate:"required"`
-	TargetEngineerID         *int64                 `json:"target_engineer_id,omitempty"`
-	SourceAvailabilitySlotID *int64                 `json:"source_availability_slot_id,omitempty"`
-	RequestSource            entities.RequestSource `json:"request_source,omitempty"`
-	Title                    string                 `json:"title" validate:"required,min=5,max=200"`
-	Description              string                 `json:"description" validate:"required,min=10,max=2000"`
+	CustomerID               int64                    `json:"customer_id" validate:"required"`
+	MachineID                int64                    `json:"machine_id" validate:"required"`
+	TargetEngineerID         *int64                   `json:"target_engineer_id,omitempty"`
+	SourceAvailabilitySlotID *int64                   `json:"source_availability_slot_id,omitempty"`
+	RequestSource            entities.RequestSource   `json:"request_source,omitempty"`
+	Title                    string                   `json:"title" validate:"required,min=5,max=200"`
+	Description              string                   `json:"description" validate:"required,min=10,max=2000"`
 	Priority                 entities.RequestPriority `json:"priority" validate:"required"`
-	Location                 string                 `json:"location" validate:"required,min=5,max=500"`
-	Attachments              []string               `json:"attachments,omitempty"`
-	Budget                   *float64               `json:"budget,omitempty" validate:"omitempty,gte=0"`
-	Deadline                 *time.Time             `json:"deadline,omitempty"`
+	Location                 string                   `json:"location" validate:"required,min=5,max=500"`
+	Attachments              []string                 `json:"attachments,omitempty"`
+	Budget                   *float64                 `json:"budget,omitempty" validate:"omitempty,gte=0"`
+	Deadline                 *time.Time               `json:"deadline,omitempty"`
 }
 
 // Validate validates create request request
@@ -94,6 +94,14 @@ type UpdateRequestRequest struct {
 	Deadline    *time.Time                `json:"deadline,omitempty"`
 }
 
+type RespondToAvailabilityRequest struct {
+	Status                 entities.RequestStatus `json:"status" validate:"required"`
+	Message                string                 `json:"message"`
+	ProposedPrice          *float64               `json:"proposed_price,omitempty"`
+	EstimatedDurationHours *int                   `json:"estimated_duration_hours,omitempty"`
+	ProposedStartDate      *time.Time             `json:"proposed_start_date,omitempty"`
+}
+
 // Validate validates update request request
 func (r *UpdateRequestRequest) Validate() error {
 	if r.Title != "" && (len(r.Title) < 5 || len(r.Title) > 200) {
@@ -117,16 +125,61 @@ func (r *UpdateRequestRequest) Validate() error {
 	return nil
 }
 
+func (r *RespondToAvailabilityRequest) Validate() error {
+	switch r.Status {
+	case entities.RequestStatusActive, entities.RequestStatusCancelled, entities.RequestStatusRejected:
+	default:
+		return fmt.Errorf("invalid availability response status: %s", r.Status)
+	}
+
+	if strings.TrimSpace(r.Message) == "" {
+		return fmt.Errorf("response message is required")
+	}
+	if len(strings.TrimSpace(r.Message)) > 3000 {
+		return fmt.Errorf("response message must be at most 3000 characters")
+	}
+	if r.ProposedPrice != nil && *r.ProposedPrice < 0 {
+		return fmt.Errorf("proposed price cannot be negative")
+	}
+	if r.EstimatedDurationHours != nil && *r.EstimatedDurationHours <= 0 {
+		return fmt.Errorf("estimated duration must be positive")
+	}
+	if r.Status == entities.RequestStatusActive {
+		if r.ProposedPrice == nil {
+			return fmt.Errorf("proposed price is required when accepting a slot request")
+		}
+		if r.EstimatedDurationHours == nil {
+			return fmt.Errorf("estimated duration is required when accepting a slot request")
+		}
+	}
+
+	return nil
+}
+
+func canEngineerManageAvailabilityRequest(currentStatus, newStatus entities.RequestStatus) bool {
+	switch currentStatus {
+	case entities.RequestStatusPending:
+		return newStatus == entities.RequestStatusActive ||
+			newStatus == entities.RequestStatusCancelled ||
+			newStatus == entities.RequestStatusRejected
+	case entities.RequestStatusActive:
+		return newStatus == entities.RequestStatusActive ||
+			newStatus == entities.RequestStatusCancelled
+	default:
+		return false
+	}
+}
+
 // RequestUseCaseImpl implements request business logic
 type RequestUseCaseImpl struct {
-	requestRepository       entities.RequestRepository
-	userRepository          entities.UserRepository
+	requestRepository        entities.RequestRepository
+	userRepository           entities.UserRepository
 	engineerAvailabilityRepo entities.EngineerAvailabilityRepository
-	machineRepository       entities.MachineRepository
-	repairHistoryRepository entities.RepairHistoryRepository
-	offerRepository         entities.OfferRepository
-	notificationUseCase     NotificationUseCase
-	logger                  *logger.Logger
+	machineRepository        entities.MachineRepository
+	repairHistoryRepository  entities.RepairHistoryRepository
+	offerRepository          entities.OfferRepository
+	notificationUseCase      NotificationUseCase
+	logger                   *logger.Logger
 }
 
 // NewRequestUseCase creates a new request use case
@@ -141,14 +194,14 @@ func NewRequestUseCase(
 	logger *logger.Logger,
 ) *RequestUseCaseImpl {
 	return &RequestUseCaseImpl{
-		requestRepository:       requestRepo,
-		userRepository:          userRepo,
+		requestRepository:        requestRepo,
+		userRepository:           userRepo,
 		engineerAvailabilityRepo: engineerAvailabilityRepo,
-		machineRepository:       machineRepo,
-		repairHistoryRepository: repairHistoryRepo,
-		offerRepository:         offerRepo,
-		notificationUseCase:     notificationUseCase,
-		logger:                  logger,
+		machineRepository:        machineRepo,
+		repairHistoryRepository:  repairHistoryRepo,
+		offerRepository:          offerRepo,
+		notificationUseCase:      notificationUseCase,
+		logger:                   logger,
 	}
 }
 
@@ -213,6 +266,41 @@ func (uc *RequestUseCaseImpl) CreateRequest(ctx context.Context, req *CreateRequ
 		}
 		if slot.EndDate.Before(time.Now().UTC()) {
 			return nil, fmt.Errorf("availability slot is no longer active")
+		}
+		if len(slot.MachineIDs) > 0 {
+			machineAllowed := false
+			for _, slotMachineID := range slot.MachineIDs {
+				if slotMachineID == req.MachineID {
+					machineAllowed = true
+					break
+				}
+			}
+			if !machineAllowed {
+				return nil, fmt.Errorf("selected machine is not covered by this availability slot")
+			}
+		}
+
+		existingSlotRequests, err := uc.requestRepository.List(ctx, entities.RequestFilter{
+			CustomerID:               &req.CustomerID,
+			TargetEngineerID:         req.TargetEngineerID,
+			SourceAvailabilitySlotID: req.SourceAvailabilitySlotID,
+			RequestSource:            &req.RequestSource,
+			Limit:                    100,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to check existing availability slot requests: %w", err)
+		}
+		for _, existingRequest := range existingSlotRequests {
+			if existingRequest == nil || existingRequest.SourceAvailabilitySlotID == nil {
+				continue
+			}
+			if *existingRequest.SourceAvailabilitySlotID != *req.SourceAvailabilitySlotID {
+				continue
+			}
+			if existingRequest.Status == entities.RequestStatusPending ||
+				existingRequest.Status == entities.RequestStatusActive {
+				return nil, fmt.Errorf("вы уже отправили заявку на это свободное окно")
+			}
 		}
 	} else {
 		req.TargetEngineerID = nil
@@ -361,6 +449,11 @@ func (uc *RequestUseCaseImpl) UpdateRequestStatus(ctx context.Context, id int64,
 		return fmt.Errorf("user with ID %d not found", userID)
 	}
 
+	isTargetEngineerAvailabilityRequest := request.RequestSource == entities.RequestSourceAvailabilitySlot &&
+		request.TargetEngineerID != nil &&
+		*request.TargetEngineerID == userID &&
+		user.Role == "engineer"
+
 	// Business rules for status changes
 	switch newStatus {
 	case entities.RequestStatusActive:
@@ -378,12 +471,12 @@ func (uc *RequestUseCaseImpl) UpdateRequestStatus(ctx context.Context, id int64,
 		if user.Role == "customer" && request.CustomerID != userID {
 			return fmt.Errorf("customers can only cancel their own requests")
 		}
-		if user.Role != "customer" && user.Role != "admin" {
+		if user.Role != "customer" && user.Role != "admin" && !isTargetEngineerAvailabilityRequest {
 			return fmt.Errorf("only customers or admins can cancel requests")
 		}
 	case entities.RequestStatusRejected:
-		// Only admins can reject requests
-		if user.Role != "admin" {
+		// Admins can reject any request; target engineer can reject availability-slot requests
+		if user.Role != "admin" && !isTargetEngineerAvailabilityRequest {
 			return fmt.Errorf("only administrators can reject requests")
 		}
 	}
@@ -396,6 +489,79 @@ func (uc *RequestUseCaseImpl) UpdateRequestStatus(ctx context.Context, id int64,
 	uc.logger.Infof("Request status updated: ID=%d, Status=%s, UpdatedBy=%d", id, newStatus, userID)
 
 	return nil
+}
+
+func (uc *RequestUseCaseImpl) RespondToAvailabilityRequest(ctx context.Context, id int64, userID int64, req *RespondToAvailabilityRequest) (*entities.Request, error) {
+	if req == nil {
+		return nil, fmt.Errorf("availability response is required")
+	}
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	request, err := uc.GetRequestByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if request.RequestSource != entities.RequestSourceAvailabilitySlot {
+		return nil, fmt.Errorf("request is not linked to engineer availability")
+	}
+	if request.TargetEngineerID == nil || *request.TargetEngineerID != userID {
+		return nil, fmt.Errorf("only the targeted engineer can respond to this request")
+	}
+	if !canEngineerManageAvailabilityRequest(request.Status, req.Status) {
+		return nil, fmt.Errorf(
+			"availability request in status %s cannot be updated with status %s",
+			request.Status,
+			req.Status,
+		)
+	}
+
+	user, err := uc.userRepository.GetByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user: %w", err)
+	}
+	if user == nil || user.Role != "engineer" {
+		return nil, fmt.Errorf("only engineers can respond to availability requests")
+	}
+
+	if req.ProposedStartDate != nil && request.SourceAvailabilitySlotID != nil {
+		slot, err := uc.engineerAvailabilityRepo.GetByID(ctx, *request.SourceAvailabilitySlotID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get engineer availability slot: %w", err)
+		}
+		if slot == nil {
+			return nil, fmt.Errorf("availability slot not found")
+		}
+		if slot.EngineerID != userID {
+			return nil, fmt.Errorf("availability slot does not belong to this engineer")
+		}
+
+		proposedDate := req.ProposedStartDate.UTC()
+		slotStart := slot.StartDate.UTC()
+		slotEnd := slot.EndDate.UTC().Add(24*time.Hour - time.Nanosecond)
+		if proposedDate.Before(slotStart) || proposedDate.After(slotEnd) {
+			return nil, fmt.Errorf("proposed start date must fall within the selected availability window")
+		}
+	}
+
+	now := time.Now().UTC()
+	request.Status = req.Status
+	request.EngineerResponseMessage = strings.TrimSpace(req.Message)
+	request.EngineerProposedPrice = req.ProposedPrice
+	request.EngineerEstimatedDurationHours = req.EstimatedDurationHours
+	request.EngineerProposedStartDate = req.ProposedStartDate
+	request.EngineerResponseAt = &now
+	request.UpdatedAt = now
+
+	updatedRequest, err := uc.requestRepository.Update(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update availability request response: %w", err)
+	}
+
+	uc.logger.Infof("Engineer %d responded to availability request %d with status %s", userID, id, req.Status)
+
+	return updatedRequest, nil
 }
 
 // DeleteRequest deletes a request (only if pending and by owner or admin)
@@ -535,22 +701,33 @@ func (uc *RequestUseCaseImpl) CompleteWork(ctx context.Context, requestID int64,
 		return nil, fmt.Errorf("request must be in active status to complete work, current status: %s", request.Status)
 	}
 
-	// Verify engineer has accepted offer for this request
-	offers, err := uc.offerRepository.GetByRequestID(ctx, requestID, 100, 0) // Get all offers for this request
-	if err != nil {
-		return nil, fmt.Errorf("failed to get offers for request: %w", err)
-	}
-
 	var acceptedOffer *entities.Offer
-	for _, offer := range offers {
-		if offer.EngineerID == userID && offer.Status == entities.OfferStatusAccepted {
-			acceptedOffer = offer
-			break
+	isAcceptedAvailabilityRequest := request.RequestSource == entities.RequestSourceAvailabilitySlot &&
+		request.TargetEngineerID != nil &&
+		*request.TargetEngineerID == userID
+
+	if !isAcceptedAvailabilityRequest {
+		// Verify engineer has accepted offer for this request
+		offers, err := uc.offerRepository.GetByRequestID(ctx, requestID, 100, 0) // Get all offers for this request
+		if err != nil {
+			return nil, fmt.Errorf("failed to get offers for request: %w", err)
+		}
+
+		for _, offer := range offers {
+			if offer.EngineerID == userID && offer.Status == entities.OfferStatusAccepted {
+				acceptedOffer = offer
+				break
+			}
+		}
+
+		if acceptedOffer == nil {
+			return nil, fmt.Errorf("engineer does not have an accepted offer for this request")
 		}
 	}
 
-	if acceptedOffer == nil {
-		return nil, fmt.Errorf("engineer does not have an accepted offer for this request")
+	var offerID *int64
+	if acceptedOffer != nil {
+		offerID = &acceptedOffer.ID
 	}
 
 	// Create repair history
@@ -560,7 +737,7 @@ func (uc *RequestUseCaseImpl) CompleteWork(ctx context.Context, requestID int64,
 		MachineID:         request.MachineID,
 		EngineerID:        userID,
 		CustomerID:        request.CustomerID,
-		OfferID:           &acceptedOffer.ID,
+		OfferID:           offerID,
 		Title:             request.Title,
 		Description:       request.Description,
 		Status:            entities.RepairStatusCompleted,

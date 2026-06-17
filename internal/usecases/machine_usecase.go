@@ -12,14 +12,15 @@ import (
 
 // CreateMachineRequest represents request to create a machine
 type CreateMachineRequest struct {
-	OwnerID      int64    `json:"owner_id" validate:"required"`
-	Manufacturer string   `json:"manufacturer" validate:"required,min=2,max=100"`
-	Country      string   `json:"country" validate:"required,min=2,max=100"`
-	Model        string   `json:"model" validate:"required,min=1,max=100"`
-	Year         int      `json:"year" validate:"required,gte=1900"`
-	Description  string   `json:"description,omitempty" validate:"omitempty,max=1000"`
-	SerialNumber string   `json:"serial_number" validate:"required,min=1,max=100"`
-	Attachments  []string `json:"attachments,omitempty"`
+	OwnerID        int64    `json:"owner_id" validate:"required"`
+	Manufacturer   string   `json:"manufacturer" validate:"required,min=2,max=100"`
+	Country        string   `json:"country" validate:"required,min=2,max=100"`
+	Model          string   `json:"model" validate:"required,min=1,max=100"`
+	Year           int      `json:"year" validate:"required,gte=1900"`
+	Description    string   `json:"description,omitempty" validate:"omitempty,max=1000"`
+	SerialNumber   string   `json:"serial_number" validate:"required,min=1,max=100"`
+	Attachments    []string `json:"attachments,omitempty"`
+	ApprovalStatus string   `json:"approval_status,omitempty"`
 }
 
 // Validate validates create machine request
@@ -111,17 +112,21 @@ func (uc *MachineUseCaseImpl) CreateMachine(ctx context.Context, req *CreateMach
 
 	// Create machine entity
 	machine := &entities.Machine{
-		OwnerID:      req.OwnerID,
-		Manufacturer: strings.TrimSpace(req.Manufacturer),
-		Country:      strings.TrimSpace(req.Country),
-		Model:        strings.TrimSpace(req.Model),
-		Year:         req.Year,
-		Description:  strings.TrimSpace(req.Description),
-		SerialNumber: strings.TrimSpace(req.SerialNumber),
-		Attachments:  req.Attachments,
-		Archived:     false,
-		CreatedAt:    time.Now(),
-		UpdatedAt:    time.Now(),
+		OwnerID:        req.OwnerID,
+		Manufacturer:   strings.TrimSpace(req.Manufacturer),
+		Country:        strings.TrimSpace(req.Country),
+		Model:          strings.TrimSpace(req.Model),
+		Year:           req.Year,
+		Description:    strings.TrimSpace(req.Description),
+		SerialNumber:   strings.TrimSpace(req.SerialNumber),
+		Attachments:    req.Attachments,
+		Archived:       false,
+		ApprovalStatus: req.ApprovalStatus,
+		CreatedAt:      time.Now(),
+		UpdatedAt:      time.Now(),
+	}
+	if machine.ApprovalStatus == "" {
+		machine.ApprovalStatus = "approved"
 	}
 
 	// Validate machine entity
@@ -315,6 +320,20 @@ func (uc *MachineUseCaseImpl) RestoreMachine(ctx context.Context, id int64) erro
 	return nil
 }
 
+// ApproveMachine marks a pending machine as approved by an administrator.
+func (uc *MachineUseCaseImpl) ApproveMachine(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return fmt.Errorf("invalid machine ID: %d", id)
+	}
+
+	if err := uc.machineRepository.Approve(ctx, id); err != nil {
+		return fmt.Errorf("failed to approve machine: %w", err)
+	}
+
+	uc.logger.Infof("Machine approved successfully: ID=%d", id)
+	return nil
+}
+
 // ListMachines retrieves machines with filtering and pagination
 func (uc *MachineUseCaseImpl) ListMachines(ctx context.Context, filter entities.MachineFilter) ([]*entities.Machine, int64, error) {
 	// Validate filter
@@ -443,8 +462,14 @@ func (uc *MachineUseCaseImpl) ListMachinesWithRoleFilter(ctx context.Context, fi
 	if userRole == "customer" {
 		// Customer can only see their own machines
 		filter.OwnerID = &userID
+		if filter.ApprovalStatus == "" {
+			filter.ApprovalStatus = "approved"
+		}
 	}
-	// Engineer and Admin can see all machines (no additional filtering)
+	if userRole == "engineer" {
+		filter.ApprovalStatus = "approved"
+	}
+	// Admin can see all approval states and may request pending machines explicitly.
 
 	// Get machines
 	machines, err := uc.machineRepository.List(ctx, filter)

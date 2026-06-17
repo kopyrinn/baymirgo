@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Baimir - OTP Verification</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#13a4ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101c22",
+                        "foreground-light": "#101c22",
+                        "foreground-dark": "#f6f7f8",
+                        "subtle-light": "#e5e7eb",
+                        "subtle-dark": "#1f2937"
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .otp-input::-webkit-inner-spin-button,
+        .otp-input::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .otp-input {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-foreground-light dark:text-foreground-dark antialiased">
+<div class="flex flex-col min-h-screen">
+<header class="w-full px-4 sm:px-6 lg:px-8">
+<div class="container mx-auto py-5 flex justify-between items-center">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 text-primary">
+<svg fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M44 4H30.6666V17.3334H17.3334V30.6666H4V44H44V4Z" fill="currentColor"></path></svg>
+</div>
+<h1 class="text-xl font-bold tracking-tight">Baimir</h1>
+</div>
+</div>
+</header>
+<main class="flex-grow flex items-center justify-center">
+<div class="w-full max-w-md mx-auto p-8">
+<div class="text-center">
+<h2 class="text-3xl font-bold tracking-tight text-foreground-light dark:text-foreground-dark">Verify your email</h2>
+<p class="mt-3 text-foreground-light/70 dark:text-foreground-dark/70">We sent a confirmation code to your email.</p>
+</div>
+<div class="mt-10" x-data="{otp: ['','','','','',''],
+                    handleInput(index, e) {
+                        let val = e.target.value;
+                        if (!/^\d*$/.test(val)) {
+                            e.target.value = this.otp[index-1];
+                            return;
+                        }
+                        this.otp[index-1] = val;
+                        if (val &amp;&amp; e.target.nextElementSibling) {
+                            e.target.nextElementSibling.focus();
+                        }
+                    },
+                    handlePaste(e) {
+                      const paste = (e.clipboardData || window.clipboardData).getData('text').slice(0, 6);
+                      if (/^\d{6}$/.test(paste)) {
+                        this.otp = paste.split('');
+                        this.$nextTick(() =&gt; {
+                           const lastInput = this.$refs.otpForm.querySelector('input[name=\'otp6\']');
+                           if (lastInput) lastInput.focus();
+                        });
+                      }
+                    },
+                    handleKeydown(index, e) {
+                        if (e.key === 'Backspace' &amp;&amp; !e.target.value &amp;&amp; e.target.previousElementSibling) {
+                            e.target.previousElementSibling.focus();
+                        }
+                    }
+                 }" x-ref="otpForm">
+<div @paste="handlePaste" class="flex justify-center gap-2 sm:gap-4">
+<template :key="i" x-for="i in 6">
+<input :name="'otp' + i" @input.prevent="handleInput(i, $event)" @keydown="handleKeydown(i, $event)" class="otp-input w-12 h-14 sm:w-14 sm:h-16 text-center text-2xl font-semibold bg-background-light dark:bg-subtle-dark border-2 border-subtle-light dark:border-subtle-dark rounded focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200" maxlength="1" type="text" x-model="otp[i-1]"/>
+</template>
+</div>
+<div class="mt-8">
+<button class="w-full flex justify-center py-3 px-4 border border-transparent rounded-full shadow-sm text-base font-medium text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary focus:ring-offset-background-light dark:focus:ring-offset-background-dark transition-colors duration-200" type="submit">
+                            Confirm
+                        </button>
+</div>
+</div>
+<div class="mt-6 text-center">
+<p class="text-sm text-foreground-light/70 dark:text-foreground-dark/70">
+                        Didn't receive the code? <a class="font-medium text-primary hover:underline" href="#">Resend</a>
+</p>
+</div>
+</div>
+</main>
+</div>
+<script defer="" src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+</body></html>

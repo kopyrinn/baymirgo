@@ -361,7 +361,7 @@ func (r *FileRepository) List(ctx context.Context, filter entities.FileFilter) (
 			args = append(args, tag)
 			argIndex++
 		}
-		query += " AND (" + fmt.Sprintf("%s", tagConditions[0])
+		query += " AND (" + tagConditions[0]
 		for i := 1; i < len(tagConditions); i++ {
 			query += " OR " + tagConditions[i]
 		}
@@ -484,7 +484,7 @@ func (r *FileRepository) Count(ctx context.Context, filter entities.FileFilter) 
 			args = append(args, tag)
 			argIndex++
 		}
-		query += " AND (" + fmt.Sprintf("%s", tagConditions[0])
+		query += " AND (" + tagConditions[0]
 		for i := 1; i < len(tagConditions); i++ {
 			query += " OR " + tagConditions[i]
 		}
@@ -589,7 +589,7 @@ func (r *FileRepository) GetByTags(ctx context.Context, tags []string, limit, of
 		args = append(args, tag)
 	}
 
-	query += "(" + fmt.Sprintf("%s", tagConditions[0])
+	query += "(" + tagConditions[0]
 	for i := 1; i < len(tagConditions); i++ {
 		query += " OR " + tagConditions[i]
 	}

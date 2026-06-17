@@ -6,6 +6,7 @@ README.md
 # Documentation
 docs/
 *.md
+web/
 
 # IDE
 .vscode/
@@ -30,6 +31,10 @@ coverage.out
 bin/
 dist/
 build/
+baimir
+main
+server
+*.exe
 
 # Dependencies (will be downloaded during build)
 vendor/
@@ -38,6 +43,7 @@ vendor/
 .env
 .env.local
 .env.*.local
+logins_passwords.txt
 
 # Temporary files
 tmp/
@@ -57,3 +63,5 @@ Jenkinsfile
 # Other
 node_modules/
 *.pid
+.claude/
+*.png

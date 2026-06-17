@@ -18,7 +18,7 @@ CREATE TABLE notifications (
     priority notification_priority NOT NULL DEFAULT 'normal',
     title VARCHAR(200) NOT NULL CHECK (length(trim(title)) > 0),
     message TEXT NOT NULL CHECK (length(trim(message)) > 0 AND length(message) <= 1000),
-    entity_type VARCHAR(50) NOT NULL CHECK (length(trim(entity_type)) > 0),
+    entity_type VARCHAR(50) NOT NULL,
     entity_id BIGINT,
     action_url VARCHAR(500),
     action_text VARCHAR(100),

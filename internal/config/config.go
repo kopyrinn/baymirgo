@@ -115,15 +115,6 @@ func getEnvAny(keys []string, defaultValue string) string {
 	return defaultValue
 }
 
-func getEnvAsInt(key string, defaultValue int) int {
-	if value := os.Getenv(key); value != "" {
-		if intValue, err := strconv.Atoi(value); err == nil {
-			return intValue
-		}
-	}
-	return defaultValue
-}
-
 func getEnvAsIntAny(keys []string, defaultValue int) int {
 	for _, key := range keys {
 		if value := os.Getenv(key); value != "" {

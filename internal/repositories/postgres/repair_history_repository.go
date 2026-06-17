@@ -7,10 +7,24 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/jmoiron/sqlx"
 )
+
+const repairHistorySelectWithContacts = `
+		rh.id, rh.request_id, rh.machine_id, rh.engineer_id, rh.customer_id, rh.offer_id,
+		rh.title, rh.description, rh.status, rh.priority, rh.start_date, rh.end_date,
+		rh.estimated_duration, rh.actual_duration, rh.cost, rh.parts_used,
+		rh.work_performed, rh.issues, rh.resolution, rh.quality_rating,
+		rh.customer_feedback, rh.attachments, rh.created_at, rh.updated_at,
+		COALESCE(engineer.phone, '') AS engineer_phone,
+		COALESCE(customer.phone, '') AS customer_phone`
+
+const repairHistoryFromWithContacts = `
+	FROM repair_history rh
+	LEFT JOIN users engineer ON engineer.id = rh.engineer_id
+	LEFT JOIN users customer ON customer.id = rh.customer_id`
 
 // repairHistoryDB represents repair history data structure for database operations
 type repairHistoryDB struct {
@@ -38,6 +52,8 @@ type repairHistoryDB struct {
 	Attachments       string  `db:"attachments"` // JSON string
 	CreatedAt         string  `db:"created_at"`
 	UpdatedAt         string  `db:"updated_at"`
+	EngineerPhone     string  `db:"engineer_phone"`
+	CustomerPhone     string  `db:"customer_phone"`
 }
 
 // RepairHistoryRepository implements entities.RepairHistoryRepository for PostgreSQL
@@ -110,6 +126,8 @@ func (r *RepairHistoryRepository) convertToEntity(dbHistory *repairHistoryDB) (*
 		Attachments:       attachments,
 		CreatedAt:         createdAt,
 		UpdatedAt:         updatedAt,
+		EngineerPhone:     dbHistory.EngineerPhone,
+		CustomerPhone:     dbHistory.CustomerPhone,
 	}, nil
 }
 
@@ -126,14 +144,14 @@ func (r *RepairHistoryRepository) Create(ctx context.Context, history *entities.
 		RETURNING id, created_at, updated_at`
 
 	var createdHistory entities.RepairHistory = *history
-	
+
 	// Convert arrays to JSON
 	partsUsedJSON, err := json.Marshal(history.PartsUsed)
 	if err != nil {
 		r.logger.Errorf("Failed to marshal parts_used: %v", err)
 		return nil, fmt.Errorf("failed to marshal parts_used: %w", err)
 	}
-	
+
 	attachmentsJSON, err := json.Marshal(history.Attachments)
 	if err != nil {
 		r.logger.Errorf("Failed to marshal attachments: %v", err)
@@ -161,7 +179,7 @@ func (r *RepairHistoryRepository) Create(ctx context.Context, history *entities.
 		return nil, fmt.Errorf("failed to create repair history: %w", err)
 	}
 
-	r.logger.Infof("Repair history created successfully: ID=%d, RequestID=%d, EngineerID=%d", 
+	r.logger.Infof("Repair history created successfully: ID=%d, RequestID=%d, EngineerID=%d",
 		createdHistory.ID, createdHistory.RequestID, createdHistory.EngineerID)
 	return &createdHistory, nil
 }
@@ -169,12 +187,8 @@ func (r *RepairHistoryRepository) Create(ctx context.Context, history *entities.
 // GetByID retrieves a repair history record by ID
 func (r *RepairHistoryRepository) GetByID(ctx context.Context, id int64) (*entities.RepairHistory, error) {
 	query := `
-		SELECT id, request_id, machine_id, engineer_id, customer_id, offer_id, title, description,
-		       status, priority, start_date, end_date, estimated_duration, actual_duration,
-		       cost, parts_used, work_performed, issues, resolution, quality_rating,
-		       customer_feedback, attachments, created_at, updated_at
-		FROM repair_history 
-		WHERE id = $1`
+		SELECT ` + repairHistorySelectWithContacts + repairHistoryFromWithContacts + `
+		WHERE rh.id = $1`
 
 	var dbHistory repairHistoryDB
 	err := r.db.GetContext(ctx, &dbHistory, query, id)
@@ -207,7 +221,7 @@ func (r *RepairHistoryRepository) Update(ctx context.Context, history *entities.
 		r.logger.Errorf("Failed to marshal parts_used: %v", err)
 		return nil, fmt.Errorf("failed to marshal parts_used: %w", err)
 	}
-	
+
 	attachmentsJSON, err := json.Marshal(history.Attachments)
 	if err != nil {
 		r.logger.Errorf("Failed to marshal attachments: %v", err)
@@ -266,11 +280,7 @@ func (r *RepairHistoryRepository) Delete(ctx context.Context, id int64) error {
 // List retrieves repair history records with filtering and pagination
 func (r *RepairHistoryRepository) List(ctx context.Context, filter entities.RepairHistoryFilter) ([]*entities.RepairHistory, error) {
 	query := `
-		SELECT id, request_id, machine_id, engineer_id, customer_id, offer_id, title, description,
-		       status, priority, start_date, end_date, estimated_duration, actual_duration,
-		       cost, parts_used, work_performed, issues, resolution, quality_rating,
-		       customer_feedback, attachments, created_at, updated_at
-		FROM repair_history
+		SELECT ` + repairHistorySelectWithContacts + repairHistoryFromWithContacts + `
 		WHERE 1=1`
 
 	args := []interface{}{}
@@ -278,80 +288,80 @@ func (r *RepairHistoryRepository) List(ctx context.Context, filter entities.Repa
 
 	// Apply filters
 	if filter.RequestID != nil {
-		query += fmt.Sprintf(" AND request_id = $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.request_id = $%d", argIndex)
 		args = append(args, *filter.RequestID)
 		argIndex++
 	}
 
 	if filter.MachineID != nil {
-		query += fmt.Sprintf(" AND machine_id = $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.machine_id = $%d", argIndex)
 		args = append(args, *filter.MachineID)
 		argIndex++
 	}
 
 	if filter.EngineerID != nil {
-		query += fmt.Sprintf(" AND engineer_id = $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.engineer_id = $%d", argIndex)
 		args = append(args, *filter.EngineerID)
 		argIndex++
 	}
 
 	if filter.CustomerID != nil {
-		query += fmt.Sprintf(" AND customer_id = $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.customer_id = $%d", argIndex)
 		args = append(args, *filter.CustomerID)
 		argIndex++
 	}
 
 	if filter.Status != nil {
-		query += fmt.Sprintf(" AND status = $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.status = $%d", argIndex)
 		args = append(args, string(*filter.Status))
 		argIndex++
 	}
 
 	if filter.Priority != nil {
-		query += fmt.Sprintf(" AND priority = $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.priority = $%d", argIndex)
 		args = append(args, string(*filter.Priority))
 		argIndex++
 	}
 
 	if filter.DateFrom != nil {
-		query += fmt.Sprintf(" AND start_date >= $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.start_date >= $%d", argIndex)
 		args = append(args, filter.DateFrom.Format(time.RFC3339))
 		argIndex++
 	}
 
 	if filter.DateTo != nil {
-		query += fmt.Sprintf(" AND start_date <= $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.start_date <= $%d", argIndex)
 		args = append(args, filter.DateTo.Format(time.RFC3339))
 		argIndex++
 	}
 
 	if filter.MinCost != nil {
-		query += fmt.Sprintf(" AND cost >= $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.cost >= $%d", argIndex)
 		args = append(args, *filter.MinCost)
 		argIndex++
 	}
 
 	if filter.MaxCost != nil {
-		query += fmt.Sprintf(" AND cost <= $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.cost <= $%d", argIndex)
 		args = append(args, *filter.MaxCost)
 		argIndex++
 	}
 
 	if filter.MinRating != nil {
-		query += fmt.Sprintf(" AND quality_rating >= $%d", argIndex)
+		query += fmt.Sprintf(" AND rh.quality_rating >= $%d", argIndex)
 		args = append(args, *filter.MinRating)
 		argIndex++
 	}
 
 	if filter.Search != "" {
-		query += fmt.Sprintf(" AND (title ILIKE $%d OR description ILIKE $%d OR work_performed ILIKE $%d)", argIndex, argIndex+1, argIndex+2)
+		query += fmt.Sprintf(" AND (rh.title ILIKE $%d OR rh.description ILIKE $%d OR rh.work_performed ILIKE $%d)", argIndex, argIndex+1, argIndex+2)
 		searchTerm := "%" + filter.Search + "%"
 		args = append(args, searchTerm, searchTerm, searchTerm)
 		argIndex += 3
 	}
 
 	// Add ordering and pagination
-	query += " ORDER BY created_at DESC"
+	query += " ORDER BY rh.created_at DESC"
 
 	if filter.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT $%d", argIndex)
@@ -477,13 +487,9 @@ func (r *RepairHistoryRepository) Count(ctx context.Context, filter entities.Rep
 // GetByRequestID retrieves repair history records for a specific request
 func (r *RepairHistoryRepository) GetByRequestID(ctx context.Context, requestID int64) ([]*entities.RepairHistory, error) {
 	query := `
-		SELECT id, request_id, machine_id, engineer_id, customer_id, offer_id, title, description,
-		       status, priority, start_date, end_date, estimated_duration, actual_duration,
-		       cost, parts_used, work_performed, issues, resolution, quality_rating,
-		       customer_feedback, attachments, created_at, updated_at
-		FROM repair_history
-		WHERE request_id = $1
-		ORDER BY created_at DESC`
+		SELECT ` + repairHistorySelectWithContacts + repairHistoryFromWithContacts + `
+		WHERE rh.request_id = $1
+		ORDER BY rh.created_at DESC`
 
 	var dbHistories []repairHistoryDB
 	err := r.db.SelectContext(ctx, &dbHistories, query, requestID)
@@ -508,13 +514,9 @@ func (r *RepairHistoryRepository) GetByRequestID(ctx context.Context, requestID 
 // GetByMachineID retrieves repair history records for a specific machine
 func (r *RepairHistoryRepository) GetByMachineID(ctx context.Context, machineID int64, limit, offset int64) ([]*entities.RepairHistory, error) {
 	query := `
-		SELECT id, request_id, machine_id, engineer_id, customer_id, offer_id, title, description,
-		       status, priority, start_date, end_date, estimated_duration, actual_duration,
-		       cost, parts_used, work_performed, issues, resolution, quality_rating,
-		       customer_feedback, attachments, created_at, updated_at
-		FROM repair_history
-		WHERE machine_id = $1
-		ORDER BY created_at DESC
+		SELECT ` + repairHistorySelectWithContacts + repairHistoryFromWithContacts + `
+		WHERE rh.machine_id = $1
+		ORDER BY rh.created_at DESC
 		LIMIT $2 OFFSET $3`
 
 	var dbHistories []repairHistoryDB
@@ -540,13 +542,9 @@ func (r *RepairHistoryRepository) GetByMachineID(ctx context.Context, machineID 
 // GetByEngineerID retrieves repair history records for a specific engineer
 func (r *RepairHistoryRepository) GetByEngineerID(ctx context.Context, engineerID int64, limit, offset int64) ([]*entities.RepairHistory, error) {
 	query := `
-		SELECT id, request_id, machine_id, engineer_id, customer_id, offer_id, title, description,
-		       status, priority, start_date, end_date, estimated_duration, actual_duration,
-		       cost, parts_used, work_performed, issues, resolution, quality_rating,
-		       customer_feedback, attachments, created_at, updated_at
-		FROM repair_history
-		WHERE engineer_id = $1
-		ORDER BY created_at DESC
+		SELECT ` + repairHistorySelectWithContacts + repairHistoryFromWithContacts + `
+		WHERE rh.engineer_id = $1
+		ORDER BY rh.created_at DESC
 		LIMIT $2 OFFSET $3`
 
 	var dbHistories []repairHistoryDB
@@ -572,13 +570,9 @@ func (r *RepairHistoryRepository) GetByEngineerID(ctx context.Context, engineerI
 // GetByCustomerID retrieves repair history records for a specific customer
 func (r *RepairHistoryRepository) GetByCustomerID(ctx context.Context, customerID int64, limit, offset int64) ([]*entities.RepairHistory, error) {
 	query := `
-		SELECT id, request_id, machine_id, engineer_id, customer_id, offer_id, title, description,
-		       status, priority, start_date, end_date, estimated_duration, actual_duration,
-		       cost, parts_used, work_performed, issues, resolution, quality_rating,
-		       customer_feedback, attachments, created_at, updated_at
-		FROM repair_history
-		WHERE customer_id = $1
-		ORDER BY created_at DESC
+		SELECT ` + repairHistorySelectWithContacts + repairHistoryFromWithContacts + `
+		WHERE rh.customer_id = $1
+		ORDER BY rh.created_at DESC
 		LIMIT $2 OFFSET $3`
 
 	var dbHistories []repairHistoryDB
@@ -691,11 +685,11 @@ func (r *RepairHistoryRepository) GetRepairStats(ctx context.Context, engineerID
 	}
 
 	var stats struct {
-		TotalRepairs      int64   `db:"total_repairs"`
-		CompletedRepairs  int64   `db:"completed_repairs"`
-		InProgressRepairs int64   `db:"in_progress_repairs"`
-		FailedRepairs     int64   `db:"failed_repairs"`
-		CancelledRepairs  int64   `db:"cancelled_repairs"`
+		TotalRepairs      int64    `db:"total_repairs"`
+		CompletedRepairs  int64    `db:"completed_repairs"`
+		InProgressRepairs int64    `db:"in_progress_repairs"`
+		FailedRepairs     int64    `db:"failed_repairs"`
+		CancelledRepairs  int64    `db:"cancelled_repairs"`
 		AverageCost       *float64 `db:"average_cost"`
 		TotalCost         *float64 `db:"total_cost"`
 		AverageRating     *float64 `db:"average_rating"`
@@ -709,11 +703,11 @@ func (r *RepairHistoryRepository) GetRepairStats(ctx context.Context, engineerID
 	}
 
 	result := map[string]interface{}{
-		"total_repairs":      stats.TotalRepairs,
-		"completed_repairs":  stats.CompletedRepairs,
+		"total_repairs":       stats.TotalRepairs,
+		"completed_repairs":   stats.CompletedRepairs,
 		"in_progress_repairs": stats.InProgressRepairs,
-		"failed_repairs":     stats.FailedRepairs,
-		"cancelled_repairs":  stats.CancelledRepairs,
+		"failed_repairs":      stats.FailedRepairs,
+		"cancelled_repairs":   stats.CancelledRepairs,
 	}
 
 	if stats.AverageCost != nil {

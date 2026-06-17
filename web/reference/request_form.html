@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Baimir - Create Repair Request</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#13a4ec",
+            "background-light": "#f6f7f8",
+            "background-dark": "#101c22",
+          },
+          fontFamily: {
+            "display": ["Inter", "sans-serif"]
+          },
+          borderRadius: {
+            "DEFAULT": "0.5rem",
+            "lg": "1rem",
+            "xl": "1.5rem",
+            "full": "9999px"
+          },
+        },
+      },
+    }
+  </script>
+<style>
+    .form-input, .form-select, .form-textarea, .form-radio {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+    }
+  </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-gray-800 dark:text-gray-200">
+<div class="flex flex-col min-h-screen">
+<header class="bg-white dark:bg-background-dark/50 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-10">
+<div class="container mx-auto px-4 sm:px-6 lg:px-8">
+<div class="flex items-center justify-between h-16">
+<div class="flex items-center gap-4">
+<svg class="h-8 w-8 text-primary" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path d="M44 4H30.6666V17.3334H17.3334V30.6666H4V44H44V4Z" fill="currentColor"></path>
+</svg>
+<h1 class="text-xl font-bold text-gray-900 dark:text-white">Baimir</h1>
+</div>
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-primary" href="#">Dashboard</a>
+<a class="text-sm font-medium text-primary dark:text-primary" href="#">Requests</a>
+<a class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-primary" href="#">Machines</a>
+<a class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-primary" href="#">Engineers</a>
+<a class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-primary dark:hover:text-primary" href="#">Reports</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="w-10 h-10 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAX2kzYHZXv6YvPiFSey1UgAHFAu8LFGbbLuMMbr_JSvnMwkax_uzyPtLxHSBjZbMfBSf67wKo8c8RwSTJ7IPScegfVKKVigVE89mG7JOc2YrirW5Qxt9_HYyOFcVcL1SD0MEMGK_XJziP1loguH2mkK-WhySQW5B8tHHM3IfZsuvhvuQ0tcZQEygLuZpD4oBu8Cr4xX9F9F8t0mxWK8w3ohY0AjFXEw7h7nbtrZrm6vhuInDahvqVv1Cz38fUVhz1iJ-dhgguOPtIt");'></div>
+</div>
+</div>
+</div>
+</header>
+<main class="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="max-w-3xl mx-auto bg-white dark:bg-background-dark/50 rounded-xl shadow-sm">
+<div class="p-6 sm:p-8 border-b border-gray-200 dark:border-gray-800">
+<h2 class="text-2xl font-bold text-gray-900 dark:text-white">Create Repair Request</h2>
+<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Fill in the details below to create a new repair request.</p>
+</div>
+<form class="space-y-8 p-6 sm:p-8">
+<div class="space-y-6">
+<h3 class="text-lg font-medium text-gray-900 dark:text-white">Basic Information</h3>
+<div class="grid grid-cols-1 gap-6">
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="machine">Machine <span class="text-red-500">*</span></label>
+<select class="mt-1 block w-full bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="machine" name="machine">
+<option disabled="" selected="">Select a machine</option>
+<option>CNC Machine Model X-2000</option>
+<option>Lathe Machine Series 4</option>
+<option>Industrial 3D Printer Z-Pro</option>
+</select>
+</div>
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="title">Title <span class="text-red-500">*</span></label>
+<input class="mt-1 block w-full bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="title" maxlength="100" name="title" placeholder="Brief description of the issue" type="text"/>
+</div>
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="description">Description <span class="text-red-500">*</span></label>
+<textarea class="mt-1 block w-full bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="description" name="description" placeholder="Detailed description of the problem..." rows="4"></textarea>
+</div>
+</div>
+</div>
+<div class="space-y-6">
+<h3 class="text-lg font-medium text-gray-900 dark:text-white">Priority and Location</h3>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="priority">Priority <span class="text-red-500">*</span></label>
+<select class="mt-1 block w-full bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="priority" name="priority">
+<option value="low">Low 🟢</option>
+<option selected="" value="medium">Medium 🟡</option>
+<option value="high">High 🟠</option>
+<option value="critical">Critical 🔴</option>
+</select>
+</div>
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="location">Location <span class="text-red-500">*</span></label>
+<input class="mt-1 block w-full bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="location" name="location" placeholder="Factory Floor A, Station 3" type="text"/>
+</div>
+</div>
+</div>
+<div class="space-y-6">
+<h3 class="text-lg font-medium text-gray-900 dark:text-white">Budget and Deadline</h3>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="budget">Budget (₸) <span class="text-red-500">*</span></label>
+<div class="relative mt-1">
+<div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+<span class="text-gray-500 dark:text-gray-400 sm:text-sm">₸</span>
+</div>
+<input class="block w-full pl-7 bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="budget" min="1" name="budget" placeholder="50000.00" type="number"/>
+</div>
+</div>
+<div>
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="deadline">Deadline <span class="text-red-500">*</span></label>
+<input class="mt-1 block w-full bg-background-light dark:bg-background-dark border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-primary focus:border-primary" id="deadline" name="deadline" placeholder="YYYY-MM-DD HH:MM" type="datetime-local"/>
+</div>
+</div>
+</div>
+<div class="space-y-6">
+<h3 class="text-lg font-medium text-gray-900 dark:text-white">File Upload <span class="text-sm font-normal text-gray-500 dark:text-gray-400">(optional)</span></h3>
+<div>
+<div class="mt-1 flex justify-center rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-700 px-6 pt-5 pb-6">
+<div class="space-y-1 text-center">
+<span class="material-symbols-outlined text-5xl text-gray-400 dark:text-gray-500">upload_file</span>
+<div class="flex text-sm text-gray-600 dark:text-gray-400">
+<label class="relative cursor-pointer rounded-md font-medium text-primary hover:text-primary/80 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 dark:ring-offset-background-dark focus-within:ring-primary" for="file-upload">
+<span>Drop files here or click to browse</span>
+<input class="sr-only" id="file-upload" multiple="" name="file-upload" type="file"/>
+</label>
+</div>
+<p class="text-xs text-gray-500 dark:text-gray-400">Images, PDF, Word documents up to 10MB (Max 10 files)</p>
+</div>
+</div>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between p-3 rounded bg-background-light dark:bg-background-dark border border-gray-200 dark:border-gray-700">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-2xl text-primary">image</span>
+<div>
+<p class="text-sm font-medium text-gray-800 dark:text-gray-200">machine_photo_1.jpg</p>
+<p class="text-xs text-gray-500 dark:text-gray-400">2.4 MB</p>
+</div>
+</div>
+<button class="text-gray-400 dark:text-gray-500 hover:text-red-500" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="flex items-center justify-between p-3 rounded bg-background-light dark:bg-background-dark border border-gray-200 dark:border-gray-700">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-2xl text-primary">description</span>
+<div>
+<p class="text-sm font-medium text-gray-800 dark:text-gray-200">technical_drawing.pdf</p>
+<p class="text-xs text-gray-500 dark:text-gray-400">5.1 MB</p>
+</div>
+</div>
+<button class="text-gray-400 dark:text-gray-500 hover:text-red-500" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+</div>
+</div>
+<div class="pt-5 border-t border-gray-200 dark:border-gray-800">
+<div class="flex justify-end gap-3">
+<button class="px-4 py-2 text-sm font-medium rounded-md border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 bg-white dark:bg-background-dark hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 dark:ring-offset-background-dark focus:ring-primary" type="button">
+                    Cancel
+                </button>
+<button class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 dark:ring-offset-background-dark focus:ring-primary disabled:opacity-50" disabled="" type="submit">
+                    Create Request
+                </button>
+<button class="inline-flex justify-center items-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 dark:ring-offset-background-dark focus:ring-primary" type="submit">
+<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+<path class="opacity-75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" fill="currentColor"></path>
+</svg>
+                    Creating...
+                </button>
+<button class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 dark:ring-offset-background-dark focus:ring-primary" type="submit">
+                    Create Request
+                </button>
+</div>
+</div>
+</form>
+</div>
+</main>
+</div>
+
+</body></html>

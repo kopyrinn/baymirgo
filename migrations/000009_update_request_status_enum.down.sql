@@ -1,6 +1,4 @@
--- Revert status values back to original
-UPDATE requests SET status = 'open' WHERE status = 'pending';
-UPDATE requests SET status = 'in_progress' WHERE status = 'active';
-UPDATE requests SET status = 'failed' WHERE status = 'cancelled';
-
--- Note: Cannot remove enum values without recreating the type
+-- No-op rollback.
+-- The matching up migration is intentionally empty and the current
+-- request_status enum does not contain legacy values such as open,
+-- in_progress, or failed.

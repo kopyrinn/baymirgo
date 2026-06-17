@@ -15,7 +15,7 @@ CREATE TABLE files (
     size BIGINT NOT NULL CHECK (size >= 0 AND size <= 104857600), -- 100MB limit
     status file_status NOT NULL DEFAULT 'uploading',
     uploader_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    entity_type VARCHAR(50) NOT NULL CHECK (length(trim(entity_type)) > 0),
+    entity_type VARCHAR(50) NOT NULL,
     entity_id BIGINT,
     description TEXT CHECK (length(description) <= 1000),
     tags JSONB DEFAULT '[]'::jsonb,

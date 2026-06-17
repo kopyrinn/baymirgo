@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/internal/middleware"
 	"github.com/Olzzhas/baimir-go/internal/usecases"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/gin-gonic/gin"
 )
 
 // UserHandler handles user-related HTTP requests
@@ -84,7 +84,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	if err != nil {
 		h.logger.Errorf("Failed to create user: %v", err)
 		c.JSON(http.StatusBadRequest, Response{Success: false,
-			Error: "create_failed",
+			Error:   "create_failed",
 			Message: err.Error(),
 		})
 		return
@@ -115,11 +115,11 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 // GetUser handles GET /users/:id
 func (h *UserHandler) GetUser(c *gin.Context) {
 	idStr := c.Param("id")
-	
+
 	// Handle "me" as current user
 	var userID int64
 	var err error
-	
+
 	if idStr == "me" {
 		currentUserID, exists := middleware.GetCurrentUserID(c)
 		if !exists {
@@ -142,7 +142,7 @@ func (h *UserHandler) GetUser(c *gin.Context) {
 	// Check permissions - users can only view their own profile unless they're admin
 	currentUserID, _ := middleware.GetCurrentUserID(c)
 	currentUserRole, _ := middleware.GetCurrentUserRole(c)
-	
+
 	if currentUserID != userID && currentUserRole != "admin" {
 		c.JSON(http.StatusForbidden, Response{Success: false,
 			Error: "Access denied",
@@ -212,14 +212,36 @@ func (h *UserHandler) GetPublicEngineerProfile(c *gin.Context) {
 	})
 }
 
+// ListPublicEngineers handles GET /engineers and GET /users/engineers.
+func (h *UserHandler) ListPublicEngineers(c *gin.Context) {
+	engineers, err := h.userUseCase.GetUsersByRole(c.Request.Context(), string(entities.RoleEngineer))
+	if err != nil {
+		h.logger.Errorf("Failed to list public engineers: %v", err)
+		c.JSON(http.StatusInternalServerError, Response{Success: false,
+			Error: "Failed to retrieve engineers",
+		})
+		return
+	}
+
+	responses := make([]*PublicEngineerProfileResponse, 0, len(engineers))
+	for _, engineer := range engineers {
+		responses = append(responses, buildPublicEngineerProfileResponse(engineer))
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"engineers": responses,
+		"total":     len(responses),
+	})
+}
+
 // UpdateUser handles PUT /users/:id
 func (h *UserHandler) UpdateUser(c *gin.Context) {
 	idStr := c.Param("id")
-	
+
 	// Handle "me" as current user
 	var userID int64
 	var err error
-	
+
 	if idStr == "me" {
 		currentUserID, exists := middleware.GetCurrentUserID(c)
 		if !exists {
@@ -242,7 +264,7 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	// Check permissions - users can only update their own profile unless they're admin
 	currentUserID, _ := middleware.GetCurrentUserID(c)
 	currentUserRole, _ := middleware.GetCurrentUserRole(c)
-	
+
 	if currentUserID != userID && currentUserRole != "admin" {
 		c.JSON(http.StatusForbidden, Response{Success: false,
 			Error: "Access denied",
@@ -272,7 +294,7 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 	if err != nil {
 		h.logger.Errorf("Failed to update user %d: %v", userID, err)
 		c.JSON(http.StatusBadRequest, Response{Success: false,
-			Error: "update_failed",
+			Error:   "update_failed",
 			Message: err.Error(),
 		})
 		return
@@ -332,7 +354,7 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 	if err := h.userUseCase.DeleteUser(c.Request.Context(), userID); err != nil {
 		h.logger.Errorf("Failed to delete user %d: %v", userID, err)
 		c.JSON(http.StatusBadRequest, Response{Success: false,
-			Error: "delete_failed",
+			Error:   "delete_failed",
 			Message: err.Error(),
 		})
 		return
@@ -473,7 +495,7 @@ func (h *UserHandler) ChangePassword(c *gin.Context) {
 	if err := h.userUseCase.ChangePassword(c.Request.Context(), userID, req.CurrentPassword, req.NewPassword); err != nil {
 		h.logger.Errorf("Failed to change password for user %d: %v", userID, err)
 		c.JSON(http.StatusBadRequest, Response{Success: false,
-			Error: "password_change_failed",
+			Error:   "password_change_failed",
 			Message: err.Error(),
 		})
 		return

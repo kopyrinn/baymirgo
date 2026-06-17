@@ -34,12 +34,12 @@ type OfferUseCaseInterface interface {
 
 // OfferUseCaseImpl implements OfferUseCaseInterface
 type OfferUseCaseImpl struct {
-	offerRepo      entities.OfferRepository
-	requestRepo    entities.RequestRepository
-	userRepo       entities.UserRepository
-	messageUseCase MessageUseCaseInterface
+	offerRepo           entities.OfferRepository
+	requestRepo         entities.RequestRepository
+	userRepo            entities.UserRepository
+	messageUseCase      MessageUseCaseInterface
 	notificationUseCase NotificationUseCase
-	logger         *logger.Logger
+	logger              *logger.Logger
 }
 
 // NewOfferUseCase creates a new offer use case
@@ -90,17 +90,6 @@ func (uc *OfferUseCaseImpl) CreateOffer(ctx context.Context, offer *entities.Off
 	}
 	if engineer.Role != "engineer" {
 		return nil, fmt.Errorf("user is not an engineer")
-	}
-
-	// Check if engineer already has a pending offer for this request
-	existingOffers, err := uc.offerRepo.GetByRequestID(ctx, offer.RequestID, 100, 0)
-	if err != nil {
-		return nil, fmt.Errorf("failed to check existing offers: %w", err)
-	}
-	for _, existingOffer := range existingOffers {
-		if existingOffer.EngineerID == offer.EngineerID && existingOffer.Status == entities.OfferStatusPending {
-			return nil, fmt.Errorf("engineer already has a pending offer for this request")
-		}
 	}
 
 	// Set default values

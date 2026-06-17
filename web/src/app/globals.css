@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+
+/* Use class-based dark mode for Tailwind v4 */
+@variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Baimir Color Palette — Industrial Dark + Orange */
+  --primary: #f97316;
+  --primary-light: #fff7ed;
+  --primary-dark: #ea6c0a;
+
+  /* Dark-first theme */
+  --background: #0d0d0d;
+  --background-light: #f6f7f8;
+  --background-dark: #0d0d0d;
+  --surface-light: #ffffff;
+  --surface-dark: #1a1a1a;
+  --surface-elevated: #222222;
+
+  /* Text Colors */
+  --text-light: #1f2937;
+  --text-dark: #f5f5f5;
+  --text-muted-light: #6b7280;
+  --text-muted-dark: #9ca3af;
+
+  /* Border Colors */
+  --border-light: #e5e7eb;
+  --border-dark: #2a2a2a;
+
+  /* Status Colors */
+  --success: #10b981;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --info: #3b82f6;
+}
+
+@theme inline {
+  /* Primary Colors */
+  --color-primary: var(--primary);
+  --color-primary-light: var(--primary-light);
+  --color-primary-dark: var(--primary-dark);
+
+  /* Background Colors */
+  --color-background-light: var(--background-light);
+  --color-background-dark: var(--background-dark);
+  --color-surface-light: var(--surface-light);
+  --color-surface-dark: var(--surface-dark);
+  --color-surface-elevated: var(--surface-elevated);
+
+  /* Text Colors */
+  --color-text-light: var(--text-light);
+  --color-text-dark: var(--text-dark);
+  --color-text-muted-light: var(--text-muted-light);
+  --color-text-muted-dark: var(--text-muted-dark);
+
+  /* Border Colors */
+  --color-border-light: var(--border-light);
+  --color-border-dark: var(--border-dark);
+
+  /* Status Colors */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-info: var(--info);
+
+  /* Typography */
+  --font-display: 'Inter', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+
+  /* Border Radius */
+  --radius-sm: 0.25rem;
+  --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+}
+
+/* Material Icons Styling */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  min-width: 1em;
+  line-height: 1;
+  letter-spacing: normal;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  overflow: hidden;
+  user-select: none;
+  vertical-align: middle;
+  visibility: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 300,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+html.material-symbols-ready .material-symbols-outlined {
+  visibility: visible;
+}
+
+/* Base Styles */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[data-ui-density='compact'] {
+  font-size: 14px;
+}
+
+html[data-ui-density='comfortable'] {
+  font-size: 16px;
+}
+
+/* Dark by default */
+body {
+  font-family: var(--font-display);
+  background: var(--background-dark);
+  color: var(--text-dark);
+}
+
+/* Light mode override */
+.light body {
+  background: var(--background-light);
+  color: var(--text-light);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3a3a3a;
+  border-radius: var(--radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}

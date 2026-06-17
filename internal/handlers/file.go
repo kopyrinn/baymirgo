@@ -593,10 +593,8 @@ func (h *FileHandler) ServeFileByPath(c *gin.Context) {
 		return
 	}
 
-	// Remove leading slash if present (wildcard paths include leading slash)
-	if strings.HasPrefix(encodedPath, "/") {
-		encodedPath = encodedPath[1:]
-	}
+	// Wildcard paths include a leading slash.
+	encodedPath = strings.TrimPrefix(encodedPath, "/")
 
 	// URL decode the path
 	filePath, err := url.QueryUnescape(encodedPath)

@@ -44,24 +44,29 @@ func NewRequestHandlerWithFiles(requestUseCase *usecases.RequestUseCaseImpl, mac
 
 // RequestResponse represents request response
 type RequestResponse struct {
-	ID                       int64                    `json:"id"`
-	CustomerID               int64                    `json:"customer_id"`
-	MachineID                int64                    `json:"machine_id"`
-	TargetEngineerID         *int64                   `json:"target_engineer_id,omitempty"`
-	SourceAvailabilitySlotID *int64                   `json:"source_availability_slot_id,omitempty"`
-	RequestSource            entities.RequestSource   `json:"request_source"`
-	Title                    string                   `json:"title"`
-	Description              string                   `json:"description"`
-	Status                   entities.RequestStatus   `json:"status"`
-	Priority                 entities.RequestPriority `json:"priority"`
-	Location                 string                   `json:"location"`
-	Attachments              []string                 `json:"attachments"`
-	Budget                   *float64                 `json:"budget,omitempty"`
-	Deadline                 *time.Time               `json:"deadline,omitempty"`
-	CreatedAt                time.Time                `json:"created_at"`
-	UpdatedAt                time.Time                `json:"updated_at"`
-	Customer                 *UserResponse            `json:"customer,omitempty"`
-	Machine                  *MachineResponse         `json:"machine,omitempty"`
+	ID                             int64                    `json:"id"`
+	CustomerID                     int64                    `json:"customer_id"`
+	MachineID                      int64                    `json:"machine_id"`
+	TargetEngineerID               *int64                   `json:"target_engineer_id,omitempty"`
+	SourceAvailabilitySlotID       *int64                   `json:"source_availability_slot_id,omitempty"`
+	RequestSource                  entities.RequestSource   `json:"request_source"`
+	Title                          string                   `json:"title"`
+	Description                    string                   `json:"description"`
+	Status                         entities.RequestStatus   `json:"status"`
+	Priority                       entities.RequestPriority `json:"priority"`
+	Location                       string                   `json:"location"`
+	Attachments                    []string                 `json:"attachments"`
+	Budget                         *float64                 `json:"budget,omitempty"`
+	Deadline                       *time.Time               `json:"deadline,omitempty"`
+	EngineerResponseMessage        string                   `json:"engineer_response_message,omitempty"`
+	EngineerProposedPrice          *float64                 `json:"engineer_proposed_price,omitempty"`
+	EngineerEstimatedDurationHours *int                     `json:"engineer_estimated_duration_hours,omitempty"`
+	EngineerProposedStartDate      *time.Time               `json:"engineer_proposed_start_date,omitempty"`
+	EngineerResponseAt             *time.Time               `json:"engineer_response_at,omitempty"`
+	CreatedAt                      time.Time                `json:"created_at"`
+	UpdatedAt                      time.Time                `json:"updated_at"`
+	Customer                       *UserResponse            `json:"customer,omitempty"`
+	Machine                        *MachineResponse         `json:"machine,omitempty"`
 }
 
 // RequestListResponse represents paginated request list response
@@ -76,6 +81,14 @@ type RequestListResponse struct {
 // UpdateStatusRequest represents request to update status
 type UpdateStatusRequest struct {
 	Status entities.RequestStatus `json:"status" validate:"required"`
+}
+
+type AvailabilityResponseRequest struct {
+	Status                 entities.RequestStatus `json:"status" validate:"required"`
+	Message                string                 `json:"message"`
+	ProposedPrice          *float64               `json:"proposed_price,omitempty"`
+	EstimatedDurationHours *int                   `json:"estimated_duration_hours,omitempty"`
+	ProposedStartDate      *time.Time             `json:"proposed_start_date,omitempty"`
 }
 
 // convertMachineToResponse converts entities.Machine to MachineResponse
@@ -105,23 +118,28 @@ func convertRequestToResponse(request *entities.Request, machine *MachineRespons
 	}
 
 	return &RequestResponse{
-		ID:                       request.ID,
-		CustomerID:               request.CustomerID,
-		MachineID:                request.MachineID,
-		TargetEngineerID:         request.TargetEngineerID,
-		SourceAvailabilitySlotID: request.SourceAvailabilitySlotID,
-		RequestSource:            request.RequestSource,
-		Title:                    request.Title,
-		Description:              request.Description,
-		Status:                   request.Status,
-		Priority:                 request.Priority,
-		Location:                 request.Location,
-		Attachments:              request.Attachments,
-		Budget:                   request.Budget,
-		Deadline:                 request.Deadline,
-		CreatedAt:                request.CreatedAt,
-		UpdatedAt:                request.UpdatedAt,
-		Machine:                  machine,
+		ID:                             request.ID,
+		CustomerID:                     request.CustomerID,
+		MachineID:                      request.MachineID,
+		TargetEngineerID:               request.TargetEngineerID,
+		SourceAvailabilitySlotID:       request.SourceAvailabilitySlotID,
+		RequestSource:                  request.RequestSource,
+		Title:                          request.Title,
+		Description:                    request.Description,
+		Status:                         request.Status,
+		Priority:                       request.Priority,
+		Location:                       request.Location,
+		Attachments:                    request.Attachments,
+		Budget:                         request.Budget,
+		Deadline:                       request.Deadline,
+		EngineerResponseMessage:        request.EngineerResponseMessage,
+		EngineerProposedPrice:          request.EngineerProposedPrice,
+		EngineerEstimatedDurationHours: request.EngineerEstimatedDurationHours,
+		EngineerProposedStartDate:      request.EngineerProposedStartDate,
+		EngineerResponseAt:             request.EngineerResponseAt,
+		CreatedAt:                      request.CreatedAt,
+		UpdatedAt:                      request.UpdatedAt,
+		Machine:                        machine,
 	}
 }
 
@@ -491,6 +509,51 @@ func (h *RequestHandler) UpdateRequestStatus(c *gin.Context) {
 	})
 }
 
+// RespondToAvailabilityRequest handles POST /requests/:id/availability-response
+func (h *RequestHandler) RespondToAvailabilityRequest(c *gin.Context) {
+	idStr := c.Param("id")
+	requestID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request ID",
+		})
+		return
+	}
+
+	var req AvailabilityResponseRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.logger.Warnf("Invalid availability response request: %v", err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid request data: " + err.Error(),
+		})
+		return
+	}
+
+	userID, _ := middleware.GetCurrentUserID(c)
+	request, err := h.requestUseCase.RespondToAvailabilityRequest(c.Request.Context(), requestID, userID, &usecases.RespondToAvailabilityRequest{
+		Status:                 req.Status,
+		Message:                req.Message,
+		ProposedPrice:          req.ProposedPrice,
+		EstimatedDurationHours: req.EstimatedDurationHours,
+		ProposedStartDate:      req.ProposedStartDate,
+	})
+	if err != nil {
+		h.logger.Errorf("Failed to respond to availability request %d: %v", requestID, err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Availability request response saved successfully",
+		"request": convertRequestToResponse(request, nil),
+	})
+}
+
 // DeleteRequest handles DELETE /requests/:id
 func (h *RequestHandler) DeleteRequest(c *gin.Context) {
 	idStr := c.Param("id")
@@ -529,6 +592,7 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 	customerIDStr := c.Query("customer_id")
 	machineIDStr := c.Query("machine_id")
 	targetEngineerIDStr := c.Query("target_engineer_id")
+	sourceAvailabilitySlotIDStr := c.Query("source_availability_slot_id")
 	statusStr := c.Query("status")
 	priorityStr := c.Query("priority")
 	requestSourceStr := strings.TrimSpace(c.Query("request_source"))
@@ -544,7 +608,7 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 	}
 
 	// Parse filters
-	var customerID, machineID, targetEngineerID *int64
+	var customerID, machineID, targetEngineerID, sourceAvailabilitySlotID *int64
 	if customerIDStr != "" {
 		if id, err := strconv.ParseInt(customerIDStr, 10, 64); err == nil {
 			customerID = &id
@@ -558,6 +622,11 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 	if targetEngineerIDStr != "" {
 		if id, err := strconv.ParseInt(targetEngineerIDStr, 10, 64); err == nil {
 			targetEngineerID = &id
+		}
+	}
+	if sourceAvailabilitySlotIDStr != "" {
+		if id, err := strconv.ParseInt(sourceAvailabilitySlotIDStr, 10, 64); err == nil {
+			sourceAvailabilitySlotID = &id
 		}
 	}
 
@@ -599,17 +668,18 @@ func (h *RequestHandler) ListRequests(c *gin.Context) {
 
 	// Create filter
 	filter := entities.RequestFilter{
-		CustomerID:       customerID,
-		MachineID:        machineID,
-		TargetEngineerID: targetEngineerID,
-		Status:           status,
-		Priority:         priority,
-		RequestSource:    requestSource,
-		Search:           search,
-		DateFrom:         dateFrom,
-		DateTo:           dateTo,
-		Limit:            int64(pageSize),
-		Offset:           int64((page - 1) * pageSize),
+		CustomerID:               customerID,
+		MachineID:                machineID,
+		TargetEngineerID:         targetEngineerID,
+		SourceAvailabilitySlotID: sourceAvailabilitySlotID,
+		Status:                   status,
+		Priority:                 priority,
+		RequestSource:            requestSource,
+		Search:                   search,
+		DateFrom:                 dateFrom,
+		DateTo:                   dateTo,
+		Limit:                    int64(pageSize),
+		Offset:                   int64((page - 1) * pageSize),
 	}
 
 	// Get user from context

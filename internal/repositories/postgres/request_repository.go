@@ -8,29 +8,34 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/Olzzhas/baimir-go/internal/entities"
 	"github.com/Olzzhas/baimir-go/pkg/logger"
+	"github.com/jmoiron/sqlx"
 )
 
 // requestDB represents request data structure for database operations
 type requestDB struct {
-	ID                       int64         `db:"id"`
-	CustomerID               int64         `db:"customer_id"`
-	MachineID                int64         `db:"machine_id"`
-	TargetEngineerID         sql.NullInt64 `db:"target_engineer_id"`
-	SourceAvailabilitySlotID sql.NullInt64 `db:"source_availability_slot_id"`
-	RequestSource            string        `db:"request_source"`
-	Title                    string        `db:"title"`
-	Description              string        `db:"description"`
-	Status                   string        `db:"status"`
-	Priority                 string        `db:"priority"`
-	Location                 string        `db:"location"`
-	Attachments              string        `db:"attachments"` // JSON string
-	Budget                   *float64      `db:"budget"`
-	Deadline                 *string       `db:"deadline"`
-	CreatedAt                string        `db:"created_at"`
-	UpdatedAt                string        `db:"updated_at"`
+	ID                             int64          `db:"id"`
+	CustomerID                     int64          `db:"customer_id"`
+	MachineID                      int64          `db:"machine_id"`
+	TargetEngineerID               sql.NullInt64  `db:"target_engineer_id"`
+	SourceAvailabilitySlotID       sql.NullInt64  `db:"source_availability_slot_id"`
+	RequestSource                  string         `db:"request_source"`
+	Title                          string         `db:"title"`
+	Description                    string         `db:"description"`
+	Status                         string         `db:"status"`
+	Priority                       string         `db:"priority"`
+	Location                       string         `db:"location"`
+	Attachments                    string         `db:"attachments"` // JSON string
+	Budget                         *float64       `db:"budget"`
+	Deadline                       *string        `db:"deadline"`
+	EngineerResponseMessage        sql.NullString `db:"engineer_response_message"`
+	EngineerProposedPrice          *float64       `db:"engineer_proposed_price"`
+	EngineerEstimatedDurationHours sql.NullInt64  `db:"engineer_estimated_duration_hours"`
+	EngineerProposedStartDate      *string        `db:"engineer_proposed_start_date"`
+	EngineerResponseAt             *string        `db:"engineer_response_at"`
+	CreatedAt                      string         `db:"created_at"`
+	UpdatedAt                      string         `db:"updated_at"`
 }
 
 // RequestRepository implements entities.RequestRepository for PostgreSQL
@@ -69,6 +74,20 @@ func (r *RequestRepository) convertToEntity(dbRequest *requestDB) (*entities.Req
 		}
 	}
 
+	var engineerProposedStartDate *time.Time
+	if dbRequest.EngineerProposedStartDate != nil && *dbRequest.EngineerProposedStartDate != "" {
+		if parsed, err := time.Parse(time.RFC3339, *dbRequest.EngineerProposedStartDate); err == nil {
+			engineerProposedStartDate = &parsed
+		}
+	}
+
+	var engineerResponseAt *time.Time
+	if dbRequest.EngineerResponseAt != nil && *dbRequest.EngineerResponseAt != "" {
+		if parsed, err := time.Parse(time.RFC3339, *dbRequest.EngineerResponseAt); err == nil {
+			engineerResponseAt = &parsed
+		}
+	}
+
 	var targetEngineerID *int64
 	if dbRequest.TargetEngineerID.Valid {
 		value := dbRequest.TargetEngineerID.Int64
@@ -81,28 +100,39 @@ func (r *RequestRepository) convertToEntity(dbRequest *requestDB) (*entities.Req
 		sourceAvailabilitySlotID = &value
 	}
 
+	var engineerEstimatedDurationHours *int
+	if dbRequest.EngineerEstimatedDurationHours.Valid {
+		value := int(dbRequest.EngineerEstimatedDurationHours.Int64)
+		engineerEstimatedDurationHours = &value
+	}
+
 	requestSource := entities.RequestSource(dbRequest.RequestSource)
 	if requestSource == "" {
 		requestSource = entities.RequestSourceMarketplace
 	}
 
 	return &entities.Request{
-		ID:                       dbRequest.ID,
-		CustomerID:               dbRequest.CustomerID,
-		MachineID:                dbRequest.MachineID,
-		TargetEngineerID:         targetEngineerID,
-		SourceAvailabilitySlotID: sourceAvailabilitySlotID,
-		RequestSource:            requestSource,
-		Title:                    dbRequest.Title,
-		Description:              dbRequest.Description,
-		Status:                   entities.RequestStatus(dbRequest.Status),
-		Priority:                 entities.RequestPriority(dbRequest.Priority),
-		Location:                 dbRequest.Location,
-		Attachments:              attachments,
-		Budget:                   dbRequest.Budget,
-		Deadline:                 deadline,
-		CreatedAt:                createdAt,
-		UpdatedAt:                updatedAt,
+		ID:                             dbRequest.ID,
+		CustomerID:                     dbRequest.CustomerID,
+		MachineID:                      dbRequest.MachineID,
+		TargetEngineerID:               targetEngineerID,
+		SourceAvailabilitySlotID:       sourceAvailabilitySlotID,
+		RequestSource:                  requestSource,
+		Title:                          dbRequest.Title,
+		Description:                    dbRequest.Description,
+		Status:                         entities.RequestStatus(dbRequest.Status),
+		Priority:                       entities.RequestPriority(dbRequest.Priority),
+		Location:                       dbRequest.Location,
+		Attachments:                    attachments,
+		Budget:                         dbRequest.Budget,
+		Deadline:                       deadline,
+		EngineerResponseMessage:        strings.TrimSpace(dbRequest.EngineerResponseMessage.String),
+		EngineerProposedPrice:          dbRequest.EngineerProposedPrice,
+		EngineerEstimatedDurationHours: engineerEstimatedDurationHours,
+		EngineerProposedStartDate:      engineerProposedStartDate,
+		EngineerResponseAt:             engineerResponseAt,
+		CreatedAt:                      createdAt,
+		UpdatedAt:                      updatedAt,
 	}, nil
 }
 
@@ -111,13 +141,15 @@ func (r *RequestRepository) Create(ctx context.Context, request *entities.Reques
 	query := `
 		INSERT INTO requests (
 			customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-			title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+			title, description, status, priority, location, attachments, budget, deadline,
+			engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+			engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 		RETURNING id, created_at, updated_at`
 
 	var createdRequest entities.Request = *request
-	
+
 	// Convert attachments to JSON
 	attachmentsJSON, err := json.Marshal(request.Attachments)
 	if err != nil {
@@ -131,11 +163,26 @@ func (r *RequestRepository) Create(ctx context.Context, request *entities.Reques
 		str := request.Deadline.Format(time.RFC3339)
 		deadlineStr = &str
 	}
-	
+
+	var engineerProposedStartDateStr *string
+	if request.EngineerProposedStartDate != nil {
+		str := request.EngineerProposedStartDate.Format(time.RFC3339)
+		engineerProposedStartDateStr = &str
+	}
+
+	var engineerResponseAtStr *string
+	if request.EngineerResponseAt != nil {
+		str := request.EngineerResponseAt.Format(time.RFC3339)
+		engineerResponseAtStr = &str
+	}
+
 	err = r.db.QueryRowContext(ctx, query,
 		request.CustomerID, request.MachineID, request.TargetEngineerID, request.SourceAvailabilitySlotID,
 		request.RequestSource, request.Title, request.Description, request.Status, request.Priority,
-		request.Location, string(attachmentsJSON), request.Budget, deadlineStr, request.CreatedAt, request.UpdatedAt,
+		request.Location, string(attachmentsJSON), request.Budget, deadlineStr,
+		strings.TrimSpace(request.EngineerResponseMessage), request.EngineerProposedPrice,
+		request.EngineerEstimatedDurationHours, engineerProposedStartDateStr, engineerResponseAtStr,
+		request.CreatedAt, request.UpdatedAt,
 	).Scan(&createdRequest.ID, &createdRequest.CreatedAt, &createdRequest.UpdatedAt)
 
 	if err != nil {
@@ -151,7 +198,9 @@ func (r *RequestRepository) Create(ctx context.Context, request *entities.Reques
 func (r *RequestRepository) GetByID(ctx context.Context, id int64) (*entities.Request, error) {
 	query := `
 		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		       title, description, status, priority, location, attachments, budget, deadline,
+		       engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+		       engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		FROM requests 
 		WHERE id = $1`
 
@@ -174,7 +223,10 @@ func (r *RequestRepository) Update(ctx context.Context, request *entities.Reques
 		UPDATE requests 
 		SET customer_id = $2, machine_id = $3, target_engineer_id = $4, source_availability_slot_id = $5,
 		    request_source = $6, title = $7, description = $8, status = $9, priority = $10,
-		    location = $11, attachments = $12, budget = $13, deadline = $14, updated_at = $15
+		    location = $11, attachments = $12, budget = $13, deadline = $14,
+		    engineer_response_message = $15, engineer_proposed_price = $16,
+		    engineer_estimated_duration_hours = $17, engineer_proposed_start_date = $18,
+		    engineer_response_at = $19, updated_at = $20
 		WHERE id = $1
 		RETURNING created_at, updated_at`
 
@@ -192,11 +244,25 @@ func (r *RequestRepository) Update(ctx context.Context, request *entities.Reques
 		deadlineStr = &str
 	}
 
+	var engineerProposedStartDateStr *string
+	if request.EngineerProposedStartDate != nil {
+		str := request.EngineerProposedStartDate.Format(time.RFC3339)
+		engineerProposedStartDateStr = &str
+	}
+
+	var engineerResponseAtStr *string
+	if request.EngineerResponseAt != nil {
+		str := request.EngineerResponseAt.Format(time.RFC3339)
+		engineerResponseAtStr = &str
+	}
+
 	err = r.db.QueryRowContext(ctx, query,
 		request.ID, request.CustomerID, request.MachineID, request.TargetEngineerID,
 		request.SourceAvailabilitySlotID, request.RequestSource, request.Title, request.Description,
 		request.Status, request.Priority, request.Location, string(attachmentsJSON),
-		request.Budget, deadlineStr, request.UpdatedAt,
+		request.Budget, deadlineStr, strings.TrimSpace(request.EngineerResponseMessage),
+		request.EngineerProposedPrice, request.EngineerEstimatedDurationHours,
+		engineerProposedStartDateStr, engineerResponseAtStr, request.UpdatedAt,
 	).Scan(&request.CreatedAt, &request.UpdatedAt)
 
 	if err != nil {
@@ -258,7 +324,9 @@ func (r *RequestRepository) UpdateStatus(ctx context.Context, id int64, status e
 func (r *RequestRepository) List(ctx context.Context, filter entities.RequestFilter) ([]*entities.Request, error) {
 	query := `
 		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		       title, description, status, priority, location, attachments, budget, deadline,
+		       engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+		       engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		FROM requests
 		WHERE 1=1`
 
@@ -281,6 +349,12 @@ func (r *RequestRepository) List(ctx context.Context, filter entities.RequestFil
 	if filter.TargetEngineerID != nil {
 		query += fmt.Sprintf(" AND target_engineer_id = $%d", argIndex)
 		args = append(args, *filter.TargetEngineerID)
+		argIndex++
+	}
+
+	if filter.SourceAvailabilitySlotID != nil {
+		query += fmt.Sprintf(" AND source_availability_slot_id = $%d", argIndex)
+		args = append(args, *filter.SourceAvailabilitySlotID)
 		argIndex++
 	}
 
@@ -384,6 +458,12 @@ func (r *RequestRepository) Count(ctx context.Context, filter entities.RequestFi
 		argIndex++
 	}
 
+	if filter.SourceAvailabilitySlotID != nil {
+		query += fmt.Sprintf(" AND source_availability_slot_id = $%d", argIndex)
+		args = append(args, *filter.SourceAvailabilitySlotID)
+		argIndex++
+	}
+
 	if filter.Status != nil {
 		query += fmt.Sprintf(" AND status = $%d", argIndex)
 		args = append(args, *filter.Status)
@@ -435,7 +515,9 @@ func (r *RequestRepository) Count(ctx context.Context, filter entities.RequestFi
 func (r *RequestRepository) Search(ctx context.Context, query string, limit, offset int64) ([]*entities.Request, error) {
 	searchQuery := `
 		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		       title, description, status, priority, location, attachments, budget, deadline,
+		       engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+		       engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		FROM requests
 		WHERE title ILIKE $1 OR description ILIKE $1 OR location ILIKE $1
 		ORDER BY created_at DESC
@@ -469,7 +551,9 @@ func (r *RequestRepository) Search(ctx context.Context, query string, limit, off
 func (r *RequestRepository) GetByStatus(ctx context.Context, status entities.RequestStatus, limit, offset int64) ([]*entities.Request, error) {
 	query := `
 		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		       title, description, status, priority, location, attachments, budget, deadline,
+		       engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+		       engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		FROM requests
 		WHERE status = $1
 		ORDER BY created_at DESC
@@ -500,7 +584,9 @@ func (r *RequestRepository) GetByStatus(ctx context.Context, status entities.Req
 func (r *RequestRepository) GetByCustomerID(ctx context.Context, customerID int64, limit, offset int64) ([]*entities.Request, error) {
 	query := `
 		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		       title, description, status, priority, location, attachments, budget, deadline,
+		       engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+		       engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		FROM requests
 		WHERE customer_id = $1
 		ORDER BY created_at DESC
@@ -531,7 +617,9 @@ func (r *RequestRepository) GetByCustomerID(ctx context.Context, customerID int6
 func (r *RequestRepository) GetByMachineID(ctx context.Context, machineID int64, limit, offset int64) ([]*entities.Request, error) {
 	query := `
 		SELECT id, customer_id, machine_id, target_engineer_id, source_availability_slot_id, request_source,
-		       title, description, status, priority, location, attachments, budget, deadline, created_at, updated_at
+		       title, description, status, priority, location, attachments, budget, deadline,
+		       engineer_response_message, engineer_proposed_price, engineer_estimated_duration_hours,
+		       engineer_proposed_start_date, engineer_response_at, created_at, updated_at
 		FROM requests
 		WHERE machine_id = $1
 		ORDER BY created_at DESC

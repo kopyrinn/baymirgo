@@ -16,9 +16,12 @@ type EngineerAvailabilitySlot struct {
 	StartDate    time.Time      `json:"start_date" db:"start_date"`
 	EndDate      time.Time      `json:"end_date" db:"end_date"`
 	ServiceTypes pq.StringArray `json:"service_types" db:"service_types"`
+	MachineIDs   pq.Int64Array  `json:"machine_ids" db:"machine_ids"`
 	Note         string         `json:"note" db:"note"`
 	CreatedAt    time.Time      `json:"created_at" db:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at" db:"updated_at"`
+
+	Machines []*Machine `json:"machines,omitempty" db:"-"`
 }
 
 // EngineerAvailabilityFilter controls how engineer availability slots are listed.
@@ -50,6 +53,10 @@ func (slot *EngineerAvailabilitySlot) Validate() error {
 		return errors.New("at least one service type is required")
 	}
 
+	if len(slot.MachineIDs) == 0 {
+		return errors.New("at least one machine is required")
+	}
+
 	normalizedTypes := make([]string, 0, len(slot.ServiceTypes))
 	seen := make(map[string]struct{}, len(slot.ServiceTypes))
 	for _, serviceType := range slot.ServiceTypes {
@@ -74,11 +81,31 @@ func (slot *EngineerAvailabilitySlot) Validate() error {
 		return errors.New("at least one valid service type is required")
 	}
 
+	normalizedMachineIDs := make([]int64, 0, len(slot.MachineIDs))
+	seenMachineIDs := make(map[int64]struct{}, len(slot.MachineIDs))
+	for _, machineID := range slot.MachineIDs {
+		if machineID <= 0 {
+			continue
+		}
+
+		if _, exists := seenMachineIDs[machineID]; exists {
+			continue
+		}
+
+		seenMachineIDs[machineID] = struct{}{}
+		normalizedMachineIDs = append(normalizedMachineIDs, machineID)
+	}
+
+	if len(normalizedMachineIDs) == 0 {
+		return errors.New("at least one valid machine is required")
+	}
+
 	if len(slot.Note) > 2000 {
 		return errors.New("note must be at most 2000 characters")
 	}
 
 	slot.ServiceTypes = pq.StringArray(normalizedTypes)
+	slot.MachineIDs = pq.Int64Array(normalizedMachineIDs)
 	slot.Note = strings.TrimSpace(slot.Note)
 
 	return nil
@@ -89,5 +116,6 @@ type EngineerAvailabilityRepository interface {
 	Create(ctx context.Context, slot *EngineerAvailabilitySlot) (*EngineerAvailabilitySlot, error)
 	GetByID(ctx context.Context, id int64) (*EngineerAvailabilitySlot, error)
 	ListByEngineer(ctx context.Context, engineerID int64, filter EngineerAvailabilityFilter) ([]*EngineerAvailabilitySlot, error)
+	Update(ctx context.Context, slot *EngineerAvailabilitySlot) (*EngineerAvailabilitySlot, error)
 	Delete(ctx context.Context, id int64) error
 }

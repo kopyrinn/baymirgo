@@ -72,7 +72,7 @@ func main() {
 
 	// Initialize use cases
 	userUseCase := usecases.NewUserUseCase(userRepository, appLogger)
-	engineerAvailabilityUseCase := usecases.NewEngineerAvailabilityUseCase(engineerAvailabilityRepository, userRepository, appLogger)
+	engineerAvailabilityUseCase := usecases.NewEngineerAvailabilityUseCase(engineerAvailabilityRepository, userRepository, machineRepository, appLogger)
 	machineUseCase := usecases.NewMachineUseCase(machineRepository, userRepository, appLogger)
 	requestUseCase := usecases.NewRequestUseCase(requestRepository, userRepository, engineerAvailabilityRepository, machineRepository, repairHistoryRepository, offerRepository, notificationUseCase, appLogger)
 	messageUseCase := usecases.NewMessageUseCase(messageRepository, requestRepository, userRepository, offerRepository, notificationUseCase, appLogger)
@@ -157,6 +157,7 @@ func main() {
 
 	// Browser-based local QA client
 	router.StaticFile("/test-websocket-client", "./test_websocket_client.html")
+	router.StaticFile("/test_websocket_client.html", "./test_websocket_client.html")
 
 	// Health check endpoint
 	router.GET("/health", func(c *gin.Context) {
@@ -229,6 +230,7 @@ func main() {
 			{
 				users.POST("", middleware.RequireRole("admin"), userHandler.CreateUser)
 				users.GET("", middleware.RequireRole("admin"), userHandler.ListUsers)
+				users.GET("/engineers", userHandler.ListPublicEngineers)
 				users.GET("/:id", userHandler.GetUser)
 				users.PUT("/:id", userHandler.UpdateUser)
 				users.DELETE("/:id", middleware.RequireRole("admin"), userHandler.DeleteUser)
@@ -247,6 +249,7 @@ func main() {
 				machines.DELETE("/:id", middleware.RequireRole("admin"), machineHandler.DeleteMachine)
 				machines.POST("/:id/archive", machineHandler.ArchiveMachine)
 				machines.POST("/:id/restore", machineHandler.RestoreMachine)
+				machines.POST("/:id/approve", middleware.RequireRole("admin"), machineHandler.ApproveMachine)
 			}
 
 			// Request management routes
@@ -259,6 +262,7 @@ func main() {
 				requests.GET("/:id", requestHandler.GetRequest)
 				requests.PUT("/:id", requestHandler.UpdateRequest)
 				requests.PUT("/:id/status", requestHandler.UpdateRequestStatus)
+				requests.POST("/:id/availability-response", requestHandler.RespondToAvailabilityRequest)
 				requests.POST("/:id/complete-work", requestHandler.CompleteWork) // New endpoint for completing work
 				requests.DELETE("/:id", requestHandler.DeleteRequest)
 				// Request-specific offer routes
@@ -288,8 +292,10 @@ func main() {
 			// Engineer-specific offer routes
 			engineers := protected.Group("/engineers")
 			{
+				engineers.GET("", userHandler.ListPublicEngineers)
 				engineers.GET("/me/availability", middleware.RequireRole("engineer"), engineerAvailabilityHandler.ListMyAvailability)
 				engineers.POST("/me/availability", middleware.RequireRole("engineer"), engineerAvailabilityHandler.CreateMyAvailability)
+				engineers.PUT("/me/availability/:id", middleware.RequireRole("engineer"), engineerAvailabilityHandler.UpdateMyAvailability)
 				engineers.DELETE("/me/availability/:id", middleware.RequireRole("engineer"), engineerAvailabilityHandler.DeleteMyAvailability)
 				engineers.GET("/:id/profile", userHandler.GetPublicEngineerProfile)
 				engineers.GET("/:id/availability", engineerAvailabilityHandler.ListEngineerAvailability)

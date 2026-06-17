@@ -91,7 +91,7 @@ type RepairHistory struct {
 	Priority          RepairPriority `json:"priority" db:"priority"`
 	StartDate         time.Time      `json:"start_date" db:"start_date"`
 	EndDate           *time.Time     `json:"end_date,omitempty" db:"end_date"`
-	EstimatedDuration int            `json:"estimated_duration" db:"estimated_duration"` // in hours
+	EstimatedDuration int            `json:"estimated_duration" db:"estimated_duration"`     // in hours
 	ActualDuration    *int           `json:"actual_duration,omitempty" db:"actual_duration"` // in hours
 	Cost              float64        `json:"cost" db:"cost"`
 	PartsUsed         []string       `json:"parts_used" db:"parts_used"`
@@ -103,6 +103,8 @@ type RepairHistory struct {
 	Attachments       []string       `json:"attachments" db:"attachments"`
 	CreatedAt         time.Time      `json:"created_at" db:"created_at"`
 	UpdatedAt         time.Time      `json:"updated_at" db:"updated_at"`
+	EngineerPhone     string         `json:"engineer_phone,omitempty" db:"-"`
+	CustomerPhone     string         `json:"customer_phone,omitempty" db:"-"`
 
 	// Related entities (populated by joins)
 	Request  *Request `json:"request,omitempty" db:"-"`
@@ -238,7 +240,7 @@ func (rh *RepairHistory) CanUpdateStatus(newStatus RepairStatus) bool {
 	// Define valid status transitions
 	validTransitions := map[RepairStatus][]RepairStatus{
 		RepairStatusInProgress: {RepairStatusCompleted, RepairStatusFailed, RepairStatusCancelled},
-		RepairStatusCompleted:  {}, // Completed repairs cannot change status
+		RepairStatusCompleted:  {},                       // Completed repairs cannot change status
 		RepairStatusFailed:     {RepairStatusInProgress}, // Failed repairs can be restarted
 		RepairStatusCancelled:  {RepairStatusInProgress}, // Cancelled repairs can be restarted
 	}
@@ -302,20 +304,20 @@ func (rh *RepairHistory) HasCustomerFeedback() bool {
 
 // RepairHistoryFilter represents filters for listing repair history
 type RepairHistoryFilter struct {
-	RequestID    *int64         `json:"request_id,omitempty"`
-	MachineID    *int64         `json:"machine_id,omitempty"`
-	EngineerID   *int64         `json:"engineer_id,omitempty"`
-	CustomerID   *int64         `json:"customer_id,omitempty"`
-	Status       *RepairStatus  `json:"status,omitempty"`
-	Priority     *RepairPriority `json:"priority,omitempty"`
-	DateFrom     *time.Time     `json:"date_from,omitempty"`
-	DateTo       *time.Time     `json:"date_to,omitempty"`
-	MinCost      *float64       `json:"min_cost,omitempty"`
-	MaxCost      *float64       `json:"max_cost,omitempty"`
-	MinRating    *int           `json:"min_rating,omitempty"`
-	Search       string         `json:"search,omitempty"` // Search in title, description, work_performed
-	Limit        int64          `json:"limit,omitempty"`
-	Offset       int64          `json:"offset,omitempty"`
+	RequestID  *int64          `json:"request_id,omitempty"`
+	MachineID  *int64          `json:"machine_id,omitempty"`
+	EngineerID *int64          `json:"engineer_id,omitempty"`
+	CustomerID *int64          `json:"customer_id,omitempty"`
+	Status     *RepairStatus   `json:"status,omitempty"`
+	Priority   *RepairPriority `json:"priority,omitempty"`
+	DateFrom   *time.Time      `json:"date_from,omitempty"`
+	DateTo     *time.Time      `json:"date_to,omitempty"`
+	MinCost    *float64        `json:"min_cost,omitempty"`
+	MaxCost    *float64        `json:"max_cost,omitempty"`
+	MinRating  *int            `json:"min_rating,omitempty"`
+	Search     string          `json:"search,omitempty"` // Search in title, description, work_performed
+	Limit      int64           `json:"limit,omitempty"`
+	Offset     int64           `json:"offset,omitempty"`
 }
 
 // RepairHistoryRepository defines the interface for repair history data operations

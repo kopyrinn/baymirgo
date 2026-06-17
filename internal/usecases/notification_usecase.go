@@ -9,8 +9,6 @@ import (
 	"github.com/Olzzhas/baimir-go/pkg/logger"
 )
 
-
-
 // NotificationUseCase defines the interface for notification business logic
 type NotificationUseCase interface {
 	// Basic operations
@@ -71,7 +69,7 @@ func (uc *NotificationUseCaseImpl) canAccessNotification(notification *entities.
 	if userRole == "admin" {
 		return true
 	}
-	
+
 	// Users can only access their own notifications
 	return notification.UserID == userID
 }
@@ -82,12 +80,12 @@ func (uc *NotificationUseCaseImpl) canCreateNotification(targetUserID int64, use
 	if userRole == "admin" {
 		return true
 	}
-	
+
 	// System can create notifications (internal use)
 	if userRole == "system" {
 		return true
 	}
-	
+
 	// Users can only create notifications for themselves (rare case)
 	return targetUserID == userID
 }
@@ -123,16 +121,16 @@ func (uc *NotificationUseCaseImpl) CreateNotification(ctx context.Context, notif
 	now := time.Now()
 	notification.CreatedAt = now
 	notification.UpdatedAt = now
-	
+
 	// Create notification
 	createdNotification, err := uc.notificationRepo.Create(ctx, notification)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create notification: %w", err)
 	}
-	
-	uc.logger.Infof("Notification created successfully: ID=%d, UserID=%d, Type=%s", 
+
+	uc.logger.Infof("Notification created successfully: ID=%d, UserID=%d, Type=%s",
 		createdNotification.ID, createdNotification.UserID, createdNotification.Type)
-	
+
 	return createdNotification, nil
 }
 
@@ -142,16 +140,16 @@ func (uc *NotificationUseCaseImpl) GetNotification(ctx context.Context, id int64
 	if err != nil {
 		return nil, fmt.Errorf("failed to get notification: %w", err)
 	}
-	
+
 	if notification == nil {
 		return nil, fmt.Errorf("notification not found")
 	}
-	
+
 	// Check permissions
 	if !uc.canAccessNotification(notification, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot access this notification")
 	}
-	
+
 	return notification, nil
 }
 
@@ -162,16 +160,16 @@ func (uc *NotificationUseCaseImpl) UpdateNotification(ctx context.Context, notif
 	if err != nil {
 		return nil, fmt.Errorf("failed to get existing notification: %w", err)
 	}
-	
+
 	if existingNotification == nil {
 		return nil, fmt.Errorf("notification not found")
 	}
-	
+
 	// Check permissions
 	if !uc.canAccessNotification(existingNotification, userID, userRole) {
 		return nil, fmt.Errorf("access denied: user cannot update this notification")
 	}
-	
+
 	// Update allowed fields
 	existingNotification.Status = notification.Status
 	existingNotification.Priority = notification.Priority
@@ -182,18 +180,18 @@ func (uc *NotificationUseCaseImpl) UpdateNotification(ctx context.Context, notif
 	existingNotification.Metadata = notification.Metadata
 	existingNotification.ExpiresAt = notification.ExpiresAt
 	existingNotification.UpdatedAt = time.Now()
-	
+
 	// Validate updated notification
 	if err := existingNotification.Validate(); err != nil {
 		return nil, fmt.Errorf("notification validation failed: %w", err)
 	}
-	
+
 	// Update notification
 	updatedNotification, err := uc.notificationRepo.Update(ctx, existingNotification)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update notification: %w", err)
 	}
-	
+
 	uc.logger.Infof("Notification updated successfully: ID=%d", updatedNotification.ID)
 	return updatedNotification, nil
 }
@@ -205,22 +203,22 @@ func (uc *NotificationUseCaseImpl) DeleteNotification(ctx context.Context, id in
 	if err != nil {
 		return fmt.Errorf("failed to get notification: %w", err)
 	}
-	
+
 	if notification == nil {
 		return fmt.Errorf("notification not found")
 	}
-	
+
 	// Check permissions
 	if !uc.canAccessNotification(notification, userID, userRole) {
 		return fmt.Errorf("access denied: user cannot delete this notification")
 	}
-	
+
 	// Delete notification
 	err = uc.notificationRepo.Delete(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete notification: %w", err)
 	}
-	
+
 	uc.logger.Infof("Notification deleted successfully: ID=%d", id)
 	return nil
 }
@@ -501,12 +499,12 @@ func (uc *NotificationUseCaseImpl) NotifyRequestCreated(ctx context.Context, req
 		Type:       entities.NotificationTypeRequest,
 		Status:     entities.NotificationStatusUnread,
 		Priority:   entities.NotificationPriorityNormal,
-		Title:      "Repair Request Created",
-		Message:    fmt.Sprintf("Your repair request for %s has been created and is waiting for offers from engineers.", request.Title),
+		Title:      "Заявка создана",
+		Message:    fmt.Sprintf("Ваша заявка «%s» создана и ожидает предложений инженеров.", request.Title),
 		EntityType: "request",
 		EntityID:   &request.ID,
 		ActionURL:  fmt.Sprintf("/requests/%d", request.ID),
-		ActionText: "View Request",
+		ActionText: "Открыть заявку",
 		Metadata:   fmt.Sprintf(`{"request_id": %d, "machine_id": %d}`, request.ID, request.MachineID),
 		CreatedAt:  time.Now(),
 		UpdatedAt:  time.Now(),
@@ -540,12 +538,12 @@ func (uc *NotificationUseCaseImpl) NotifyOfferReceived(ctx context.Context, offe
 		Type:       entities.NotificationTypeOffer,
 		Status:     entities.NotificationStatusUnread,
 		Priority:   entities.NotificationPriorityHigh,
-		Title:      "New Offer Received",
-		Message:    fmt.Sprintf("A new engineer offer for %.2f has been submitted for your request \"%s\".", offer.Price, request.Title),
+		Title:      "Новое предложение",
+		Message:    fmt.Sprintf("По вашей заявке «%s» поступило предложение инженера на ₸%.2f.", request.Title, offer.Price),
 		EntityType: "offer",
 		EntityID:   &offer.ID,
 		ActionURL:  fmt.Sprintf("/offers/%d", offer.ID),
-		ActionText: "Review Offer",
+		ActionText: "Посмотреть предложение",
 		Metadata:   fmt.Sprintf(`{"offer_id": %d, "request_id": %d, "engineer_id": %d}`, offer.ID, offer.RequestID, offer.EngineerID),
 		CreatedAt:  time.Now(),
 		UpdatedAt:  time.Now(),
@@ -568,12 +566,12 @@ func (uc *NotificationUseCaseImpl) NotifyOfferAccepted(ctx context.Context, offe
 		Type:       entities.NotificationTypeOffer,
 		Status:     entities.NotificationStatusUnread,
 		Priority:   entities.NotificationPriorityCritical,
-		Title:      "Your Offer Was Accepted!",
-		Message:    "Congratulations! Your repair offer has been accepted. You can now start working on the repair.",
+		Title:      "Ваше предложение принято",
+		Message:    "Клиент принял ваше предложение. Можно приступать к работе по заявке.",
 		EntityType: "offer",
 		EntityID:   &offer.ID,
 		ActionURL:  fmt.Sprintf("/offers/%d", offer.ID),
-		ActionText: "Start Repair",
+		ActionText: "Открыть работу",
 		Metadata:   fmt.Sprintf(`{"offer_id": %d, "request_id": %d, "price": %.2f}`, offer.ID, offer.RequestID, offer.Price),
 		CreatedAt:  time.Now(),
 		UpdatedAt:  time.Now(),
@@ -596,12 +594,12 @@ func (uc *NotificationUseCaseImpl) NotifyRepairCompleted(ctx context.Context, re
 		Type:       entities.NotificationTypeRepair,
 		Status:     entities.NotificationStatusUnread,
 		Priority:   entities.NotificationPriorityHigh,
-		Title:      "Repair Completed",
-		Message:    fmt.Sprintf("Your repair has been completed successfully. Please review the work and provide feedback."),
+		Title:      "Ремонт завершён",
+		Message:    "Ремонт завершён. Проверьте работу и оставьте отзыв.",
 		EntityType: "repair_history",
 		EntityID:   &repairHistory.ID,
 		ActionURL:  fmt.Sprintf("/repair-histories/%d", repairHistory.ID),
-		ActionText: "Review Repair",
+		ActionText: "Оставить отзыв",
 		Metadata:   fmt.Sprintf(`{"repair_id": %d, "request_id": %d, "engineer_id": %d}`, repairHistory.ID, repairHistory.RequestID, repairHistory.EngineerID),
 		CreatedAt:  time.Now(),
 		UpdatedAt:  time.Now(),
@@ -625,8 +623,8 @@ func (uc *NotificationUseCaseImpl) NotifyNewMessage(ctx context.Context, message
 	}
 
 	recipientID := *message.ReceiverID
-	title := "New Message"
-	messageText := "You have received a new message regarding your repair request."
+	title := "Новое сообщение"
+	messageText := "Вы получили новое сообщение по заявке на ремонт."
 
 	notification := &entities.Notification{
 		UserID:     recipientID,
@@ -638,7 +636,7 @@ func (uc *NotificationUseCaseImpl) NotifyNewMessage(ctx context.Context, message
 		EntityType: "message",
 		EntityID:   &message.ID,
 		ActionURL:  fmt.Sprintf("/requests/%d/messages", message.RequestID),
-		ActionText: "View Message",
+		ActionText: "Открыть чат",
 		Metadata:   fmt.Sprintf(`{"message_id": %d, "request_id": %d, "sender_id": %d}`, message.ID, message.RequestID, message.SenderID),
 		CreatedAt:  time.Now(),
 		UpdatedAt:  time.Now(),

@@ -1,3 +1,24 @@
+-- Create enum types required by the base schema. docker-entrypoint init-db
+-- also creates them, so keep this idempotent for both local and migrated DBs.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'user_role') THEN
+        CREATE TYPE user_role AS ENUM ('customer', 'engineer', 'admin');
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'request_status') THEN
+        CREATE TYPE request_status AS ENUM ('pending', 'active', 'completed', 'cancelled', 'rejected');
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'offer_status') THEN
+        CREATE TYPE offer_status AS ENUM ('pending', 'accepted', 'rejected', 'counter_offered', 'withdrawn');
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'repair_result') THEN
+        CREATE TYPE repair_result AS ENUM ('success', 'fail');
+    END IF;
+END $$;
+
 -- Create users table
 CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,

@@ -15,18 +15,19 @@ import (
 
 // machineDB represents machine data structure for database operations
 type machineDB struct {
-	ID           int64  `db:"id"`
-	OwnerID      int64  `db:"owner_id"`
-	Manufacturer string `db:"manufacturer"`
-	Country      string `db:"country"`
-	Model        string `db:"model"`
-	Year         int    `db:"year"`
-	Description  string `db:"description"`
-	SerialNumber string `db:"serial_number"`
-	Attachments  string `db:"attachments"` // JSON string
-	Archived     bool   `db:"archived"`
-	CreatedAt    string `db:"created_at"`
-	UpdatedAt    string `db:"updated_at"`
+	ID             int64  `db:"id"`
+	OwnerID        int64  `db:"owner_id"`
+	Manufacturer   string `db:"manufacturer"`
+	Country        string `db:"country"`
+	Model          string `db:"model"`
+	Year           int    `db:"year"`
+	Description    string `db:"description"`
+	SerialNumber   string `db:"serial_number"`
+	Attachments    string `db:"attachments"` // JSON string
+	Archived       bool   `db:"archived"`
+	ApprovalStatus string `db:"approval_status"`
+	CreatedAt      string `db:"created_at"`
+	UpdatedAt      string `db:"updated_at"`
 }
 
 // MachineRepository implements entities.MachineRepository for PostgreSQL
@@ -58,26 +59,27 @@ func (r *MachineRepository) convertToEntity(dbMachine *machineDB) (*entities.Mac
 	updatedAt, _ := time.Parse(time.RFC3339, dbMachine.UpdatedAt)
 
 	return &entities.Machine{
-		ID:           dbMachine.ID,
-		OwnerID:      dbMachine.OwnerID,
-		Manufacturer: dbMachine.Manufacturer,
-		Country:      dbMachine.Country,
-		Model:        dbMachine.Model,
-		Year:         dbMachine.Year,
-		Description:  dbMachine.Description,
-		SerialNumber: dbMachine.SerialNumber,
-		Attachments:  attachments,
-		Archived:     dbMachine.Archived,
-		CreatedAt:    createdAt,
-		UpdatedAt:    updatedAt,
+		ID:             dbMachine.ID,
+		OwnerID:        dbMachine.OwnerID,
+		Manufacturer:   dbMachine.Manufacturer,
+		Country:        dbMachine.Country,
+		Model:          dbMachine.Model,
+		Year:           dbMachine.Year,
+		Description:    dbMachine.Description,
+		SerialNumber:   dbMachine.SerialNumber,
+		Attachments:    attachments,
+		Archived:       dbMachine.Archived,
+		ApprovalStatus: dbMachine.ApprovalStatus,
+		CreatedAt:      createdAt,
+		UpdatedAt:      updatedAt,
 	}, nil
 }
 
 // Create creates a new machine
 func (r *MachineRepository) Create(ctx context.Context, machine *entities.Machine) (*entities.Machine, error) {
 	query := `
-		INSERT INTO machines (owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		INSERT INTO machines (owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, approval_status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING id, created_at, updated_at`
 
 	var createdMachine entities.Machine = *machine
@@ -92,7 +94,7 @@ func (r *MachineRepository) Create(ctx context.Context, machine *entities.Machin
 	err = r.db.QueryRowContext(ctx, query,
 		machine.OwnerID, machine.Manufacturer, machine.Country, machine.Model, machine.Year,
 		machine.Description, machine.SerialNumber, string(attachmentsJSON),
-		machine.Archived, machine.CreatedAt, machine.UpdatedAt,
+		machine.Archived, machine.ApprovalStatus, machine.CreatedAt, machine.UpdatedAt,
 	).Scan(&createdMachine.ID, &createdMachine.CreatedAt, &createdMachine.UpdatedAt)
 
 	if err != nil {
@@ -108,7 +110,7 @@ func (r *MachineRepository) Create(ctx context.Context, machine *entities.Machin
 // GetByID retrieves a machine by ID
 func (r *MachineRepository) GetByID(ctx context.Context, id int64) (*entities.Machine, error) {
 	query := `
-		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, approval_status, created_at, updated_at
 		FROM machines
 		WHERE id = $1`
 
@@ -128,7 +130,7 @@ func (r *MachineRepository) GetByID(ctx context.Context, id int64) (*entities.Ma
 // GetBySerialNumber retrieves a machine by serial number
 func (r *MachineRepository) GetBySerialNumber(ctx context.Context, serialNumber string) (*entities.Machine, error) {
 	query := `
-		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, approval_status, created_at, updated_at
 		FROM machines
 		WHERE serial_number = $1`
 
@@ -150,7 +152,7 @@ func (r *MachineRepository) Update(ctx context.Context, machine *entities.Machin
 	query := `
 		UPDATE machines
 		SET owner_id = $2, manufacturer = $3, country = $4, model = $5, year = $6, description = $7,
-		    serial_number = $8, attachments = $9, archived = $10, updated_at = $11
+		    serial_number = $8, attachments = $9, archived = $10, approval_status = $11, updated_at = $12
 		WHERE id = $1
 		RETURNING created_at, updated_at`
 
@@ -164,7 +166,7 @@ func (r *MachineRepository) Update(ctx context.Context, machine *entities.Machin
 	err = r.db.QueryRowContext(ctx, query,
 		machine.ID, machine.OwnerID, machine.Manufacturer, machine.Country, machine.Model, machine.Year,
 		machine.Description, machine.SerialNumber, string(attachmentsJSON),
-		machine.Archived, machine.UpdatedAt,
+		machine.Archived, machine.ApprovalStatus, machine.UpdatedAt,
 	).Scan(&machine.CreatedAt, &machine.UpdatedAt)
 
 	if err != nil {
@@ -248,10 +250,33 @@ func (r *MachineRepository) Restore(ctx context.Context, id int64) error {
 	return nil
 }
 
+// Approve marks a pending machine as approved.
+func (r *MachineRepository) Approve(ctx context.Context, id int64) error {
+	query := `UPDATE machines SET approval_status = 'approved', updated_at = NOW() WHERE id = $1`
+
+	result, err := r.db.ExecContext(ctx, query, id)
+	if err != nil {
+		r.logger.Errorf("Failed to approve machine %d: %v", id, err)
+		return fmt.Errorf("failed to approve machine: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("machine with ID %d not found", id)
+	}
+
+	r.logger.Infof("Machine approved successfully: ID=%d", id)
+	return nil
+}
+
 // List retrieves machines with pagination and filtering
 func (r *MachineRepository) List(ctx context.Context, filter entities.MachineFilter) ([]*entities.Machine, error) {
 	query := `
-		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, approval_status, created_at, updated_at
 		FROM machines
 		WHERE 1=1`
 
@@ -311,6 +336,12 @@ func (r *MachineRepository) List(ctx context.Context, filter entities.MachineFil
 	if filter.Archived != nil {
 		query += fmt.Sprintf(" AND archived = $%d", argIndex)
 		args = append(args, *filter.Archived)
+		argIndex++
+	}
+
+	if filter.ApprovalStatus != "" {
+		query += fmt.Sprintf(" AND approval_status = $%d", argIndex)
+		args = append(args, filter.ApprovalStatus)
 		argIndex++
 	}
 
@@ -415,6 +446,12 @@ func (r *MachineRepository) Count(ctx context.Context, filter entities.MachineFi
 		argIndex++
 	}
 
+	if filter.ApprovalStatus != "" {
+		query += fmt.Sprintf(" AND approval_status = $%d", argIndex)
+		args = append(args, filter.ApprovalStatus)
+		argIndex++
+	}
+
 	var count int64
 	err := r.db.GetContext(ctx, &count, query, args...)
 	if err != nil {
@@ -428,7 +465,7 @@ func (r *MachineRepository) Count(ctx context.Context, filter entities.MachineFi
 // Search performs full-text search on machines
 func (r *MachineRepository) Search(ctx context.Context, query string, limit, offset int64) ([]*entities.Machine, error) {
 	searchQuery := `
-		SELECT id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, approval_status, created_at, updated_at
 		FROM machines
 		WHERE (
 			manufacturer ILIKE $1 OR
@@ -437,7 +474,7 @@ func (r *MachineRepository) Search(ctx context.Context, query string, limit, off
 			serial_number ILIKE $1 OR
 			country ILIKE $1
 		)
-		AND archived = false
+		AND archived = false AND approval_status = 'approved'
 		ORDER BY
 			CASE
 				WHEN manufacturer ILIKE $1 THEN 1
@@ -475,7 +512,7 @@ func (r *MachineRepository) Search(ctx context.Context, query string, limit, off
 // GetByOwnerID retrieves machines by owner ID with pagination
 func (r *MachineRepository) GetByOwnerID(ctx context.Context, ownerID int64, limit, offset int64) ([]*entities.Machine, error) {
 	query := `
-		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, created_at, updated_at
+		SELECT id, owner_id, manufacturer, country, model, year, description, serial_number, attachments, archived, approval_status, created_at, updated_at
 		FROM machines
 		WHERE owner_id = $1 AND archived = false
 		ORDER BY created_at DESC

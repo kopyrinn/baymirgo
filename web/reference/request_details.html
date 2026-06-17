@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Baimir - Request Details</title>
+<link href="data:image/x-icon;base64," rel="icon" type="image/x-icon"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#13a4ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101c22",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+            'FILL' 0,
+            'wght' 300,
+            'GRAD' 0,
+            'opsz' 24
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-800 dark:text-slate-200">
+<div class="flex flex-col min-h-screen">
+<header class="bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-sm sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800">
+<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+<div class="flex h-16 items-center justify-between">
+<div class="flex items-center gap-4">
+<svg class="h-6 w-6 text-primary" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M44 4H30.6666V17.3334H17.3334V30.6666H4V44H44V4Z" fill="currentColor"></path></svg>
+<h1 class="text-xl font-bold text-slate-900 dark:text-white">Baimir</h1>
+</div>
+<nav class="hidden md:flex items-center gap-6 text-sm font-medium">
+<a class="text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors" href="#">Dashboard</a>
+<a class="text-primary font-semibold" href="#">Requests</a>
+<a class="text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors" href="#">Machines</a>
+<a class="text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-primary transition-colors" href="#">Engineers</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="relative rounded-full p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="w-10 h-10 rounded-full bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAz9YU2RWkjIdePD-rr5fhpauywPVnavrGiIyFcoycjjOcxBbkaenS8BILYGYdDxIpbE_EwSuwb460KVDbORnPJKzzKeOrjiab52JZt9uefH-nXsuCPqv1F0eXMvCWHQevCz-0vbsgj-5KIr_DsOYPPE9r0tzKU5hbC9yT5u9iElogxLlxW0LumTlHbmQ95vbsmN1JK4R5he9Qw5Iw6Vy7nFAK_Wv5SZrPwhEPlS-W8f03_gyXk8iYq4193APPHJPwDKN95ZHH3zGww");'></div>
+</div>
+</div>
+</div>
+</header>
+<main class="flex-grow">
+<div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+<div class="flex items-center gap-2 text-sm mb-6">
+<a class="text-primary/80 hover:text-primary" href="#">Requests</a>
+<span class="text-slate-400 dark:text-slate-500">/</span>
+<span class="text-slate-600 dark:text-slate-400">Request Details</span>
+</div>
+<div class="mb-8">
+<h2 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">Request Details</h2>
+<p class="mt-2 text-base text-slate-500 dark:text-slate-400">View and manage the details of this repair request.</p>
+</div>
+<div class="space-y-12">
+<section>
+<h3 class="text-xl font-semibold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">Machine Information</h3>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 text-sm">
+<div class="flex justify-between border-b border-slate-200/50 dark:border-slate-800/50 py-3">
+<span class="text-slate-500 dark:text-slate-400">Manufacturer</span>
+<span class="font-medium text-slate-800 dark:text-slate-200">Industrial Machines Inc.</span>
+</div>
+<div class="flex justify-between border-b border-slate-200/50 dark:border-slate-800/50 py-3">
+<span class="text-slate-500 dark:text-slate-400">Model</span>
+<span class="font-medium text-slate-800 dark:text-slate-200">Model X500</span>
+</div>
+<div class="flex justify-between border-b border-slate-200/50 dark:border-slate-800/50 py-3">
+<span class="text-slate-500 dark:text-slate-400">Year</span>
+<span class="font-medium text-slate-800 dark:text-slate-200">2018</span>
+</div>
+<div class="flex justify-between items-center border-b border-slate-200/50 dark:border-slate-800/50 py-3">
+<span class="text-slate-500 dark:text-slate-400">Documents</span>
+<a class="flex items-center gap-2 font-medium text-primary hover:underline" href="#">
+<span class="material-symbols-outlined text-base">draft</span>
+<span>Technical Manual.pdf</span>
+</a>
+</div>
+</div>
+</section>
+<section>
+<h3 class="text-xl font-semibold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">Photos</h3>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+<div class="col-span-2 row-span-2 rounded-lg overflow-hidden">
+<img alt="Machine photo 1" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDm5cTLsRHPnPtz_ud5iwVh_tdwy3WMtO4rR8mJ-ozw3XnO8T42nlPxkzixVH-tZeKZYNkP4PnO91ormfIWkDgrXo2GVNtmX7jvP3Qcd7geQmAKVQwlGinGzDI0jR6-PmCCLq7QNguavXBzYbLWbtYRuYNkdAVDMND5n87ZOHBz6qmYMNWPTPFBT_3VCCb-lsU7Lz6pXL41sVDzipRbHSu77_ACmCRV7IhuV6yqZxW1XtkViscSZBnd9rjDQuaaPQ5N6OeAdgcJF8HA"/>
+</div>
+<div class="rounded-lg overflow-hidden">
+<img alt="Machine photo 2" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAJdy0GPUtBt51bx1ycjgwPDuPg9NqHWqkIyFhkQsZx5Mt7FAMohb4pYzoNErfQF-HO09OqYk7xZt8uF4OA-7PJRNF2PlLx95vFzQdywCCawU_8-ClqynC76MT9e0IHna0CJE9Oxp4UIzs5-M2t-C6QzJIS76dDrcqIuoEgh6gwe14c6Nsbgaj2i2fqi19wjfYfd5w3s9ay6_HSGe3k0TGgD9qQ3BKMm9t7C6A-H_Vx8l0nKazE7-51nVtBhnwryIsejE3pjV0vxm6_"/>
+</div>
+<div class="rounded-lg overflow-hidden">
+<img alt="Machine photo 3" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAH1VIjrR8bhJG3spqr18TMI_pglmw0DS63zVsz2PHCtFH3QabGxuqMClUCJDu8JART1LI8jnIPV8Qez8NbAmzj3ct-fRScGPHWS2KJ-D1RjZgv9A-X5qWwxafNj04ulzdhQb9i0AN04g8PCICPv7FVicX2-9wZh0QPIRP-Fseg_I6-oFuSpC8wwcB6MifoSYfBKGBCEpc09-Zf3qfZlDfF8wtAqDsI5094_eCmarVFO3RmJ65LVjPC_OQIDiL8M6r7OVyNr7iVDprN"/>
+</div>
+</div>
+</section>
+<section>
+<h3 class="text-xl font-semibold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">Problem Description</h3>
+<p class="text-slate-600 dark:text-slate-300 leading-relaxed">The machine is experiencing intermittent power failures. It shuts down unexpectedly and restarts after a few minutes. This issue has been occurring more frequently over the past week, disrupting production.</p>
+</section>
+<section>
+<h3 class="text-xl font-semibold text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">Engineer Offers</h3>
+<div class="space-y-6">
+<div class="bg-white dark:bg-slate-900/50 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col md:flex-row gap-6">
+<div class="w-full md:w-1/3 h-48 md:h-auto rounded-lg overflow-hidden">
+<img alt="Tech Solutions Inc." class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDxdaTTVIgtdJlwKXloe6WGYVLOpv9zYKGt6eM2yisjccY0Zh59iTvTfpbQrs0hkZFeGbQwuoPjayhCN0w7Gd3M4j9KxwZDVyf6BVuSkX4pUYJW68X2zcrHeKQ3K0PNn1Us6-V3GS4eWxVGWvBiGHVszyE4jefX0731mnsBqmFuQAywUVIouJkrglE-hcmnajz0aUhtP-19715aMziVENWciONs4DIrO5Bpy2EzgyJ5rmFmQDir_ZP8RM_dfdZHHmajzZ4jtjEuYlNj"/>
+</div>
+<div class="flex-1 flex flex-col justify-between">
+<div>
+<h4 class="font-bold text-lg text-slate-800 dark:text-slate-100">Tech Solutions Inc.</h4>
+<p class="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">We offer a comprehensive diagnostic and repair service. Our team of certified technicians will identify the root cause of the power failures and implement a lasting solution. We guarantee our work for 6 months.</p>
+</div>
+<div class="mt-4">
+<button class="bg-primary/20 hover:bg-primary/30 text-primary font-semibold py-2 px-4 rounded text-sm transition-colors">View Offer</button>
+</div>
+</div>
+</div>
+<div class="bg-white dark:bg-slate-900/50 p-4 rounded-lg shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col md:flex-row gap-6">
+<div class="w-full md:w-1/3 h-48 md:h-auto rounded-lg overflow-hidden">
+<img alt="Precision Repairs Ltd." class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCF2j2w5qCHm8Mvsc-paXk4EDiNKol-yEHeJ7mmXbBmykIxj7HCNVotE5WdZ9yqnXBHUs_pTZ67SP83zkTAwdUZUXY84q4hUSLB1jVYyttL4bIm1OCkgiQgGgL7Sa21SiGF-MlKuA7cjxPpcqM3OZZBSGEpdRSh2Ubk35K05o8Usmgimgf4q5dy1fs5TlL0If2nwXoXAudtAaOaHvy57U4C2pqiIqY0_Ecf2vamMCC4MrkXBximfvi5pLC4xZJq_sEPOiU4N6WMtvPD"/>
+</div>
+<div class="flex-1 flex flex-col justify-between">
+<div>
+<h4 class="font-bold text-lg text-slate-800 dark:text-slate-100">Precision Repairs Ltd.</h4>
+<p class="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">Our experienced engineers specialize in industrial machine repairs. We provide on-site service and use high-quality replacement parts. We offer a 3-month warranty on all repairs.</p>
+</div>
+<div class="mt-4">
+<button class="bg-primary/20 hover:bg-primary/30 text-primary font-semibold py-2 px-4 rounded text-sm transition-colors">View Offer</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+
+</body></html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect"/>
+<link as="style" href="https://fonts.googleapis.com/css2?display=swap&amp;family=Inter%3Awght%40400%3B500%3B700%3B900&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900" onload="this.rel='stylesheet'" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              primary: "#13a4ec",
+              "background-light": "#f6f7f8",
+              "background-dark": "#101c22",
+            },
+            fontFamily: {
+              display: ["Inter"],
+            },
+            borderRadius: { DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px" },
+          },
+        },
+      };
+    </script>
+<title>Baimir - Repair Request Details</title>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-800 dark:text-slate-200">
+<div class="flex min-h-screen w-full flex-col">
+<header class="sticky top-0 z-10 flex items-center justify-between whitespace-nowrap border-b border-slate-200/80 bg-background-light/80 px-10 py-3 backdrop-blur-sm dark:border-slate-800/80 dark:bg-background-dark/80">
+<div class="flex items-center gap-4">
+<div class="text-primary">
+<svg class="h-6 w-6" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M44 4H30.6666V17.3334H17.3334V30.6666H4V44H44V4Z" fill="currentColor"></path></svg>
+</div>
+<h2 class="text-lg font-bold text-slate-900 dark:text-white">Baimir</h2>
+</div>
+<nav class="hidden items-center gap-9 md:flex">
+<a class="text-sm font-medium text-slate-600 hover:text-primary dark:text-slate-300 dark:hover:text-primary" href="#">Dashboard</a>
+<a class="text-sm font-bold text-primary" href="#">Requests</a>
+<a class="text-sm font-medium text-slate-600 hover:text-primary dark:text-slate-300 dark:hover:text-primary" href="#">Engineers</a>
+<a class="text-sm font-medium text-slate-600 hover:text-primary dark:text-slate-300 dark:hover:text-primary" href="#">Reports</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200/70 text-slate-600 hover:bg-slate-300/70 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-700/70">
+<span class="material-symbols-outlined"> notifications </span>
+</button>
+<div class="h-10 w-10 rounded-full bg-cover bg-center bg-no-repeat" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuB3SdoV92ZpBtaA9Gm1MDwesFlcs-lLoi4dtiqlO4zejK__X9ZCGDnwME2qU4f8-xnjK1znf_QIVz9YrkYh-oymJ2PhGeAxn_h4KsDuydFGMpx2fAeIFeq1H8679a1qU_MZl0tnLkvmDFvyxpSaZcjfmle1_HPAItwuWdxYAaHTQKP9P2NLb15jsMDaiv44Wl3lUyugFarpQeo7GDiKMsOXKfz9MmInIl1eL5ytYoLLYwn2hySo6Qgx6PHijESDUWihGpzWnqE1iswP");'></div>
+</div>
+</header>
+<main class="flex flex-1 justify-center p-6 lg:p-8">
+<div class="flex w-full max-w-7xl gap-8">
+<div class="flex-1">
+<div class="mb-6">
+<div class="mb-4 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+<a class="hover:text-primary" href="#">Requests</a>
+<span>/</span>
+<span class="font-medium text-slate-800 dark:text-slate-200">Request #12345</span>
+</div>
+<h1 class="text-3xl font-bold text-slate-900 dark:text-white">Request #12345</h1>
+<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Submitted by Acme Corp on July 15, 2024</p>
+</div>
+<div class="space-y-8">
+<div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+<h2 class="mb-4 text-xl font-bold text-slate-900 dark:text-white">Client Request</h2>
+<div class="grid grid-cols-1 gap-y-5 md:grid-cols-[150px_1fr]">
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Machine</p>
+<p class="text-sm text-slate-800 dark:text-slate-200">Conveyor Belt System</p>
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Issue</p>
+<p class="text-sm text-slate-800 dark:text-slate-200">Belt misalignment causing production delays</p>
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Urgency</p>
+<div class="flex items-center gap-2">
+<span class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300">High</span>
+</div>
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Description</p>
+<p class="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                    The conveyor belt system is misaligned, leading to significant production delays. We need an engineer to assess and fix the issue as soon as possible to minimize downtime.
+                  </p>
+</div>
+</div>
+<div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+<h2 class="mb-4 text-xl font-bold text-slate-900 dark:text-white">Engineer Feedback</h2>
+<div class="grid grid-cols-1 gap-y-5 md:grid-cols-[150px_1fr]">
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Engineer</p>
+<p class="text-sm font-medium text-slate-800 dark:text-slate-200">Dr. Emily Carter</p>
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Assigned Date</p>
+<p class="text-sm text-slate-800 dark:text-slate-200">July 16, 2024</p>
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Status</p>
+<div class="flex items-center gap-2">
+<span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">In Progress</span>
+</div>
+<p class="text-sm font-medium text-slate-500 dark:text-slate-400">Feedback</p>
+<p class="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                    I've reviewed the request and will be on-site tomorrow morning to inspect the conveyor belt system. I'll bring the necessary tools and parts to address the misalignment issue.
+                  </p>
+</div>
+</div>
+</div>
+</div>
+<aside class="w-80 flex-shrink-0">
+<div class="sticky top-24 space-y-6">
+<div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+<h3 class="mb-1 text-base font-bold text-slate-900 dark:text-white">Assign Engineer</h3>
+<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">Select an engineer for this request.</p>
+<button class="flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary/90">
+<span class="material-symbols-outlined mr-2 text-base"> person_add </span>
+                  Assign
+                </button>
+</div>
+<div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+<h3 class="mb-1 text-base font-bold text-slate-900 dark:text-white">Update Status</h3>
+<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">Change the status of this request.</p>
+<button class="flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+<span class="material-symbols-outlined mr-2 text-base"> update </span>
+                  Update
+                </button>
+</div>
+<div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+<h3 class="mb-1 text-base font-bold text-slate-900 dark:text-white">Add Comment</h3>
+<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">Leave a comment for the team.</p>
+<button class="flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+<span class="material-symbols-outlined mr-2 text-base"> add_comment </span>
+                  Comment
+                </button>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+
+</body></html>

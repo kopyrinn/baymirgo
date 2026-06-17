@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Baimir - Machine Repair Requests</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#13a4ec",
+            "background-light": "#f6f7f8",
+            "background-dark": "#101c22",
+          },
+          fontFamily: {
+            "display": ["Inter"]
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings:
+        'FILL' 0,
+        'wght' 300,
+        'GRAD' 0,
+        'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-800 dark:text-slate-200">
+<div class="flex min-h-screen">
+<aside class="w-64 bg-white dark:bg-slate-900/70 p-6 flex flex-col justify-between shadow-lg">
+<div>
+<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-8">Baimir</h1>
+<nav class="flex flex-col space-y-2">
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-medium text-sm">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg bg-primary/10 dark:bg-primary/20 text-primary font-medium" href="#">
+<span class="material-symbols-outlined">list_alt</span>
+<span class="font-medium text-sm">Requests</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary" href="#">
+<span class="material-symbols-outlined">precision_manufacturing</span>
+<span class="font-medium text-sm">Machines</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary" href="#">
+<span class="material-symbols-outlined">engineering</span>
+<span class="font-medium text-sm">Engineers</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-medium text-sm">Settings</span>
+</a>
+</nav>
+</div>
+<button class="w-full bg-primary text-white font-bold py-2.5 px-4 rounded-lg hover:opacity-90 transition-opacity">New Request</button>
+</aside>
+<main class="flex-1 p-8">
+<header class="mb-8">
+<h2 class="text-4xl font-bold text-slate-900 dark:text-white">Requests</h2>
+</header>
+<div class="border-b border-slate-200 dark:border-slate-800 mb-6">
+<nav class="flex space-x-8 -mb-px">
+<a class="py-4 px-1 border-b-2 border-primary text-primary font-semibold text-sm" href="#">All</a>
+<a class="py-4 px-1 border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-700 dark:hover:text-slate-300 font-semibold text-sm" href="#">Open</a>
+<a class="py-4 px-1 border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-700 dark:hover:text-slate-300 font-semibold text-sm" href="#">In Progress</a>
+<a class="py-4 px-1 border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-700 dark:hover:text-slate-300 font-semibold text-sm" href="#">Completed</a>
+<a class="py-4 px-1 border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-700 dark:hover:text-slate-300 font-semibold text-sm" href="#">Failed</a>
+</nav>
+</div>
+<div class="space-y-6">
+<div class="bg-white dark:bg-slate-900/70 p-6 rounded-xl shadow-sm hover:shadow-lg transition-shadow flex items-center gap-6">
+<div class="flex-grow">
+<div class="flex items-center gap-3 mb-2">
+<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300">Open</span>
+</div>
+<h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Machine 123 - Hydraulic Pump Failure</h3>
+<p class="text-sm text-slate-500 dark:text-slate-400 font-light">Reported by: Alex Turner | Date: 2024-03-15</p>
+</div>
+<div class="w-48 h-28 rounded-lg bg-cover bg-center flex-shrink-0" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCg9UJ6rkKte7vg4Ok6zjj5Uj9CNkKMOEEHNDC0n-WJTYdGFwBQh3ASCybVf4Rw0DaHoAA3PvufLCbjQ2ro46pYZXKRP2eekZckcc6a5zvp-LSlrZOYzb_Bb41McVto0fHOoT9vPO7ekwtrVF1s3TrblaQmc_IdC9wgszIloMEzzMUJ9MtNZr_87ply4ZHw_3C0fdC1J-v7WZm8tLpYKirVh0Gn0QU656YaRJCNgVgn8_8C640Wgp-_7bWM-2KpFHBDTNgiM6KgMTOR");'></div>
+</div>
+<div class="bg-white dark:bg-slate-900/70 p-6 rounded-xl shadow-sm hover:shadow-lg transition-shadow flex items-center gap-6">
+<div class="flex-grow">
+<div class="flex items-center gap-3 mb-2">
+<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300">Negotiation</span>
+</div>
+<h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Machine 456 - Conveyor Belt Misalignment</h3>
+<p class="text-sm text-slate-500 dark:text-slate-400 font-light">Reported by: Olivia Bennett | Date: 2024-03-10</p>
+</div>
+<div class="w-48 h-28 rounded-lg bg-cover bg-center flex-shrink-0" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBdGIr8F3gqqSlaJnHHDmJ-y6lLU5if-F0vfFNz8qyY3ct-skHVIGcAQLGZNoOJGyA68PlTDRMX9t2USbtlBnDvhd7s9DhLppNCCMeRAdEStGOP8j6wOCCrRYspvEj-N9AWdyIn-XORsXlT4j5cBUXDBXNuAv3gYzdEr6Q14ZcfMQYEwSXRr_nce1WCxiOS3npRCSP3cj6D3RckWvNq7xtZEudOv3zhY4e4qCq-pBQpEWkfvWVCsqyGYLBU8ncL-SwY4w71vd4-1TCk");'></div>
+</div>
+<div class="bg-white dark:bg-slate-900/70 p-6 rounded-xl shadow-sm hover:shadow-lg transition-shadow flex items-center gap-6">
+<div class="flex-grow">
+<div class="flex items-center gap-3 mb-2">
+<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">In Progress</span>
+</div>
+<h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Machine 789 - Electrical Panel Overload</h3>
+<p class="text-sm text-slate-500 dark:text-slate-400 font-light">Reported by: Ethan Carter | Date: 2024-03-05</p>
+</div>
+<div class="w-48 h-28 rounded-lg bg-cover bg-center flex-shrink-0" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCI7rRG1fwRa_JLHHWEPc12o67s3HyyzSl4_6lliITnLlA17xx9RZzQtauHi0Ff6iMat_0aFcuG6PiAUBkPZaeApmALYiLPNdBSy6e83-v99_MeXdU_1kw-e-A8VuEIv6G6_p1JlZ1SAUk_o568YWV46P7xhPl5LOJNSn-Rl0l4ynrGbeHJ_oYcNhN_vEa8uLjD04_aJo_NPgEN2aZr8cm9a94txG35Xnomy9feTgx9liebv8pg4Ui3dYVtiZZLB_eIWLCI8lLI8Du9");'></div>
+</div>
+<div class="bg-white dark:bg-slate-900/70 p-6 rounded-xl shadow-sm hover:shadow-lg transition-shadow flex items-center gap-6">
+<div class="flex-grow">
+<div class="flex items-center gap-3 mb-2">
+<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-800 dark:bg-gray-700/50 dark:text-gray-300">Completed</span>
+</div>
+<h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Machine 101 - Cooling System Leak</h3>
+<p class="text-sm text-slate-500 dark:text-slate-400 font-light">Reported by: Sophia Davis | Date: 2024-02-28</p>
+</div>
+<div class="w-48 h-28 rounded-lg bg-cover bg-center flex-shrink-0" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBiF74K_ufBBAL12GjFp6poCQ4h60g4boibu5lxRcYJc9KbakLmnAjm6RoyMoBsqX4ku-J2VT6OQ5t1D3pHb367GhairTQ8VYZ4abmhzW4iy96EAcaahmpL0irGa9_-9V6CvuyZ1eclJSqFIVvny3Bn6PL0nJ-F_llBukkrucwTIfdKMj-l68zuRuWtymIv-75wbQd4ZnBHgTlg_tV9RsFkgZavMRIRWEXty-NpKC4L5bLM1taxg6l34Q1M667R8bLbBR_csvyP8GuO");'></div>
+</div>
+<div class="bg-white dark:bg-slate-900/70 p-6 rounded-xl shadow-sm hover:shadow-lg transition-shadow flex items-center gap-6">
+<div class="flex-grow">
+<div class="flex items-center gap-3 mb-2">
+<span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">Failed</span>
+</div>
+<h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Machine 112 - Control System Malfunction</h3>
+<p class="text-sm text-slate-500 dark:text-slate-400 font-light">Reported by: Liam Evans | Date: 2024-02-20</p>
+</div>
+<div class="w-48 h-28 rounded-lg bg-cover bg-center flex-shrink-0" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD5FeH7GKODCeu_JK92_bvTkf8BVDWsDXFY0-wR9YQ9lboJXewWvbH1lDwOmOJT-s-BP5zJUB5aqkdMOlOT460fjxT3VZmOgbJhUsrm_NygW9XchnwgGPEF7B7YJ3AsgwA6xlEw0BztrjICE0rPXe4LR6o9rRI7hC5VKllY65RdOtGp4BjPE2Jx4iLt6ienCjQU_GraixWRDI7gD0v6O0DvnyrAyRUBt2dVwyzDQ7l8U9oC0ufV_kOmbDCHG8LrbokRSkMiMkujcc4Z");'></div>
+</div>
+</div>
+</main>
+</div>
+
+</body></html>

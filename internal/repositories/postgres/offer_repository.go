@@ -107,6 +107,7 @@ func (r *OfferRepository) convertToEntityWithDetails(dbOffer *offerWithDetailsDB
 	offer.Request = &entities.Request{
 		ID:       offer.RequestID,
 		Title:    dbOffer.RequestTitle,
+		Status:   entities.RequestStatus(dbOffer.RequestStatus),
 		Location: dbOffer.RequestLocation,
 		Budget:   budget,
 		Deadline: deadline,
@@ -474,6 +475,7 @@ type offerWithDetailsDB struct {
 	offerDB
 	// Request details
 	RequestTitle    string  `db:"request_title"`
+	RequestStatus   string  `db:"request_status"`
 	RequestLocation string  `db:"request_location"`
 	RequestBudget   *string `db:"request_budget"`
 	RequestDeadline *string `db:"request_deadline"`
@@ -518,7 +520,8 @@ func (r *OfferRepository) GetByEngineerIDWithDetails(ctx context.Context, engine
 		SELECT
 			o.id, o.request_id, o.engineer_id, o.price, o.description, o.status,
 			o.estimated_duration, o.start_date, o.attachments, o.created_at, o.updated_at,
-			r.title as request_title, r.location as request_location, r.budget as request_budget, r.deadline as request_deadline,
+			r.title as request_title, r.status as request_status, r.location as request_location,
+			r.budget as request_budget, r.deadline as request_deadline,
 			m.manufacturer as machine_manufacturer, m.model as machine_model, m.country as machine_country
 		FROM offers o
 		JOIN requests r ON o.request_id = r.id

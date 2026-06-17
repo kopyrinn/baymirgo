@@ -11,11 +11,11 @@ import (
 type RequestStatus string
 
 const (
-	RequestStatusPending    RequestStatus = "pending"     // Новая заявка, ожидает предложений
-	RequestStatusActive     RequestStatus = "active"      // Принято предложение, работа в процессе
-	RequestStatusCompleted  RequestStatus = "completed"   // Ремонт завершен
-	RequestStatusCancelled  RequestStatus = "cancelled"   // Заявка отменена
-	RequestStatusRejected   RequestStatus = "rejected"    // Заявка отклонена (нет подходящих предложений)
+	RequestStatusPending   RequestStatus = "pending"   // Новая заявка, ожидает предложений
+	RequestStatusActive    RequestStatus = "active"    // Принято предложение, работа в процессе
+	RequestStatusCompleted RequestStatus = "completed" // Ремонт завершен
+	RequestStatusCancelled RequestStatus = "cancelled" // Заявка отменена
+	RequestStatusRejected  RequestStatus = "rejected"  // Заявка отклонена (нет подходящих предложений)
 )
 
 // ValidRequestStatuses returns all valid request statuses
@@ -112,22 +112,27 @@ func (s RequestSource) String() string {
 
 // Request represents a repair request in the system
 type Request struct {
-	ID                       int64           `json:"id" db:"id"`
-	CustomerID               int64           `json:"customer_id" db:"customer_id"`
-	MachineID                int64           `json:"machine_id" db:"machine_id"`
-	TargetEngineerID         *int64          `json:"target_engineer_id,omitempty" db:"target_engineer_id"`
-	SourceAvailabilitySlotID *int64          `json:"source_availability_slot_id,omitempty" db:"source_availability_slot_id"`
-	RequestSource            RequestSource   `json:"request_source" db:"request_source"`
-	Title                    string          `json:"title" db:"title"`
-	Description              string          `json:"description" db:"description"`
-	Status                   RequestStatus   `json:"status" db:"status"`
-	Priority                 RequestPriority `json:"priority" db:"priority"`
-	Location                 string          `json:"location" db:"location"`
-	Attachments              []string        `json:"attachments" db:"attachments"`
-	Budget                   *float64        `json:"budget,omitempty" db:"budget"`
-	Deadline                 *time.Time      `json:"deadline,omitempty" db:"deadline"`
-	CreatedAt                time.Time       `json:"created_at" db:"created_at"`
-	UpdatedAt                time.Time       `json:"updated_at" db:"updated_at"`
+	ID                             int64           `json:"id" db:"id"`
+	CustomerID                     int64           `json:"customer_id" db:"customer_id"`
+	MachineID                      int64           `json:"machine_id" db:"machine_id"`
+	TargetEngineerID               *int64          `json:"target_engineer_id,omitempty" db:"target_engineer_id"`
+	SourceAvailabilitySlotID       *int64          `json:"source_availability_slot_id,omitempty" db:"source_availability_slot_id"`
+	RequestSource                  RequestSource   `json:"request_source" db:"request_source"`
+	Title                          string          `json:"title" db:"title"`
+	Description                    string          `json:"description" db:"description"`
+	Status                         RequestStatus   `json:"status" db:"status"`
+	Priority                       RequestPriority `json:"priority" db:"priority"`
+	Location                       string          `json:"location" db:"location"`
+	Attachments                    []string        `json:"attachments" db:"attachments"`
+	Budget                         *float64        `json:"budget,omitempty" db:"budget"`
+	Deadline                       *time.Time      `json:"deadline,omitempty" db:"deadline"`
+	EngineerResponseMessage        string          `json:"engineer_response_message,omitempty" db:"engineer_response_message"`
+	EngineerProposedPrice          *float64        `json:"engineer_proposed_price,omitempty" db:"engineer_proposed_price"`
+	EngineerEstimatedDurationHours *int            `json:"engineer_estimated_duration_hours,omitempty" db:"engineer_estimated_duration_hours"`
+	EngineerProposedStartDate      *time.Time      `json:"engineer_proposed_start_date,omitempty" db:"engineer_proposed_start_date"`
+	EngineerResponseAt             *time.Time      `json:"engineer_response_at,omitempty" db:"engineer_response_at"`
+	CreatedAt                      time.Time       `json:"created_at" db:"created_at"`
+	UpdatedAt                      time.Time       `json:"updated_at" db:"updated_at"`
 
 	// Related entities (populated by joins)
 	Customer *User    `json:"customer,omitempty" db:"-"`
@@ -209,11 +214,11 @@ func (r *Request) CanTransitionTo(newStatus RequestStatus) bool {
 	switch r.Status {
 	case RequestStatusPending:
 		return newStatus == RequestStatusActive ||
-			   newStatus == RequestStatusCancelled ||
-			   newStatus == RequestStatusRejected
+			newStatus == RequestStatusCancelled ||
+			newStatus == RequestStatusRejected
 	case RequestStatusActive:
 		return newStatus == RequestStatusCompleted ||
-			   newStatus == RequestStatusCancelled
+			newStatus == RequestStatusCancelled
 	case RequestStatusCompleted:
 		return false // Completed requests cannot be changed
 	case RequestStatusCancelled:
@@ -247,17 +252,18 @@ func (r *Request) IsCompleted() bool {
 
 // RequestFilter represents filters for listing requests
 type RequestFilter struct {
-	CustomerID       *int64           `json:"customer_id,omitempty"`
-	MachineID        *int64           `json:"machine_id,omitempty"`
-	TargetEngineerID *int64           `json:"target_engineer_id,omitempty"`
-	Status           *RequestStatus   `json:"status,omitempty"`
-	Priority         *RequestPriority `json:"priority,omitempty"`
-	RequestSource    *RequestSource   `json:"request_source,omitempty"`
-	Search           string           `json:"search,omitempty"`
-	DateFrom         *time.Time       `json:"date_from,omitempty"`
-	DateTo           *time.Time       `json:"date_to,omitempty"`
-	Limit            int64            `json:"limit,omitempty"`
-	Offset           int64            `json:"offset,omitempty"`
+	CustomerID               *int64           `json:"customer_id,omitempty"`
+	MachineID                *int64           `json:"machine_id,omitempty"`
+	TargetEngineerID         *int64           `json:"target_engineer_id,omitempty"`
+	SourceAvailabilitySlotID *int64           `json:"source_availability_slot_id,omitempty"`
+	Status                   *RequestStatus   `json:"status,omitempty"`
+	Priority                 *RequestPriority `json:"priority,omitempty"`
+	RequestSource            *RequestSource   `json:"request_source,omitempty"`
+	Search                   string           `json:"search,omitempty"`
+	DateFrom                 *time.Time       `json:"date_from,omitempty"`
+	DateTo                   *time.Time       `json:"date_to,omitempty"`
+	Limit                    int64            `json:"limit,omitempty"`
+	Offset                   int64            `json:"offset,omitempty"`
 }
 
 // RequestRepository defines the interface for request data operations

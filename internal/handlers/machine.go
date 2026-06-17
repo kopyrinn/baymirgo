@@ -32,18 +32,19 @@ func NewMachineHandler(machineUseCase *usecases.MachineUseCaseImpl, fileUseCase 
 
 // MachineResponse represents machine response
 type MachineResponse struct {
-	ID           int64     `json:"id"`
-	OwnerID      int64     `json:"owner_id"`
-	Manufacturer string    `json:"manufacturer"`
-	Country      string    `json:"country"`
-	Model        string    `json:"model"`
-	Year         int       `json:"year"`
-	Description  string    `json:"description"`
-	SerialNumber string    `json:"serial_number"`
-	Attachments  []string  `json:"attachments"`
-	Archived     bool      `json:"archived"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID             int64     `json:"id"`
+	OwnerID        int64     `json:"owner_id"`
+	Manufacturer   string    `json:"manufacturer"`
+	Country        string    `json:"country"`
+	Model          string    `json:"model"`
+	Year           int       `json:"year"`
+	Description    string    `json:"description"`
+	SerialNumber   string    `json:"serial_number"`
+	Attachments    []string  `json:"attachments"`
+	Archived       bool      `json:"archived"`
+	ApprovalStatus string    `json:"approval_status"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // MachineListResponse represents paginated machine list response
@@ -83,6 +84,9 @@ func (h *MachineHandler) CreateMachine(c *gin.Context) {
 	// Set owner ID from authenticated user (unless admin)
 	if userRole == "customer" {
 		req.OwnerID = userID
+		req.ApprovalStatus = "pending"
+	} else {
+		req.ApprovalStatus = "approved"
 	}
 
 	// Create machine
@@ -99,17 +103,18 @@ func (h *MachineHandler) CreateMachine(c *gin.Context) {
 	// Return created machine
 	c.JSON(http.StatusCreated, gin.H{
 		"machine": &MachineResponse{
-			ID:           machine.ID,
-			Manufacturer: machine.Manufacturer,
-			Country:      machine.Country,
-			Model:        machine.Model,
-			Year:         machine.Year,
-			Description:  machine.Description,
-			SerialNumber: machine.SerialNumber,
-			Attachments:  machine.Attachments,
-			Archived:     machine.Archived,
-			CreatedAt:    machine.CreatedAt,
-			UpdatedAt:    machine.UpdatedAt,
+			ID:             machine.ID,
+			Manufacturer:   machine.Manufacturer,
+			Country:        machine.Country,
+			Model:          machine.Model,
+			Year:           machine.Year,
+			Description:    machine.Description,
+			SerialNumber:   machine.SerialNumber,
+			Attachments:    machine.Attachments,
+			Archived:       machine.Archived,
+			ApprovalStatus: machine.ApprovalStatus,
+			CreatedAt:      machine.CreatedAt,
+			UpdatedAt:      machine.UpdatedAt,
 		},
 		"message": "Machine created successfully",
 	})
@@ -164,18 +169,19 @@ func (h *MachineHandler) GetMachine(c *gin.Context) {
 	// Return machine
 	c.JSON(http.StatusOK, gin.H{
 		"machine": &MachineResponse{
-			ID:           machine.ID,
-			OwnerID:      machine.OwnerID,
-			Manufacturer: machine.Manufacturer,
-			Country:      machine.Country,
-			Model:        machine.Model,
-			Year:         machine.Year,
-			Description:  machine.Description,
-			SerialNumber: machine.SerialNumber,
-			Attachments:  machine.Attachments,
-			Archived:     machine.Archived,
-			CreatedAt:    machine.CreatedAt,
-			UpdatedAt:    machine.UpdatedAt,
+			ID:             machine.ID,
+			OwnerID:        machine.OwnerID,
+			Manufacturer:   machine.Manufacturer,
+			Country:        machine.Country,
+			Model:          machine.Model,
+			Year:           machine.Year,
+			Description:    machine.Description,
+			SerialNumber:   machine.SerialNumber,
+			Attachments:    machine.Attachments,
+			Archived:       machine.Archived,
+			ApprovalStatus: machine.ApprovalStatus,
+			CreatedAt:      machine.CreatedAt,
+			UpdatedAt:      machine.UpdatedAt,
 		},
 	})
 }
@@ -216,17 +222,18 @@ func (h *MachineHandler) UpdateMachine(c *gin.Context) {
 	// Return updated machine
 	c.JSON(http.StatusOK, gin.H{
 		"machine": &MachineResponse{
-			ID:           machine.ID,
-			Manufacturer: machine.Manufacturer,
-			Country:      machine.Country,
-			Model:        machine.Model,
-			Year:         machine.Year,
-			Description:  machine.Description,
-			SerialNumber: machine.SerialNumber,
-			Attachments:  machine.Attachments,
-			Archived:     machine.Archived,
-			CreatedAt:    machine.CreatedAt,
-			UpdatedAt:    machine.UpdatedAt,
+			ID:             machine.ID,
+			Manufacturer:   machine.Manufacturer,
+			Country:        machine.Country,
+			Model:          machine.Model,
+			Year:           machine.Year,
+			Description:    machine.Description,
+			SerialNumber:   machine.SerialNumber,
+			Attachments:    machine.Attachments,
+			Archived:       machine.Archived,
+			ApprovalStatus: machine.ApprovalStatus,
+			CreatedAt:      machine.CreatedAt,
+			UpdatedAt:      machine.UpdatedAt,
 		},
 		"message": "Machine updated successfully",
 	})
@@ -322,6 +329,40 @@ func (h *MachineHandler) RestoreMachine(c *gin.Context) {
 	})
 }
 
+// ApproveMachine handles POST /machines/:id/approve
+func (h *MachineHandler) ApproveMachine(c *gin.Context) {
+	idStr := c.Param("id")
+	machineID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   "Invalid machine ID",
+		})
+		return
+	}
+
+	if !middleware.IsAdmin(c) {
+		c.JSON(http.StatusForbidden, Response{
+			Success: false,
+			Error:   "Only administrators can approve machines",
+		})
+		return
+	}
+
+	if err := h.machineUseCase.ApproveMachine(c.Request.Context(), machineID); err != nil {
+		h.logger.Errorf("Failed to approve machine %d: %v", machineID, err)
+		c.JSON(http.StatusBadRequest, Response{
+			Success: false,
+			Error:   err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Machine approved successfully",
+	})
+}
+
 // CreateMachineWithFiles creates a new machine with file attachments
 func (h *MachineHandler) CreateMachineWithFiles(c *gin.Context) {
 	// Get user from context
@@ -408,18 +449,20 @@ func (h *MachineHandler) CreateMachineWithFiles(c *gin.Context) {
 
 	// Create machine request
 	req := &usecases.CreateMachineRequest{
-		OwnerID:      userID, // Set owner to current user (customer or admin)
-		Manufacturer: manufacturer,
-		Country:      country,
-		Model:        model,
-		Year:         year,
-		Description:  description,
-		SerialNumber: serialNumber,
-		Attachments:  []string{}, // Will be updated after file uploads
+		OwnerID:        userID, // Set owner to current user (customer or admin)
+		Manufacturer:   manufacturer,
+		Country:        country,
+		Model:          model,
+		Year:           year,
+		Description:    description,
+		SerialNumber:   serialNumber,
+		Attachments:    []string{}, // Will be updated after file uploads
+		ApprovalStatus: "pending",
 	}
 
 	// If admin, allow setting different owner via form parameter
 	if userRole == "admin" {
+		req.ApprovalStatus = "approved"
 		if ownerIDStr := c.PostForm("owner_id"); ownerIDStr != "" {
 			if ownerID, err := strconv.ParseInt(ownerIDStr, 10, 64); err == nil {
 				req.OwnerID = ownerID
@@ -562,6 +605,7 @@ func (h *MachineHandler) ListMachines(c *gin.Context) {
 	yearToStr := c.Query("year_to")
 	search := c.Query("search")
 	archivedStr := c.Query("archived")
+	approvalStatus := c.Query("approval_status")
 
 	if page < 1 {
 		page = 1
@@ -596,16 +640,17 @@ func (h *MachineHandler) ListMachines(c *gin.Context) {
 
 	// Create filter
 	filter := entities.MachineFilter{
-		Manufacturer: manufacturer,
-		Country:      country,
-		Model:        model,
-		Year:         year,
-		YearFrom:     yearFrom,
-		YearTo:       yearTo,
-		Search:       search,
-		Archived:     archived,
-		Limit:        int64(pageSize),
-		Offset:       int64((page - 1) * pageSize),
+		Manufacturer:   manufacturer,
+		Country:        country,
+		Model:          model,
+		Year:           year,
+		YearFrom:       yearFrom,
+		YearTo:         yearTo,
+		Search:         search,
+		Archived:       archived,
+		ApprovalStatus: approvalStatus,
+		Limit:          int64(pageSize),
+		Offset:         int64((page - 1) * pageSize),
 	}
 
 	// Get user from context for role-based filtering
@@ -627,18 +672,19 @@ func (h *MachineHandler) ListMachines(c *gin.Context) {
 	machineResponses := make([]*MachineResponse, len(machines))
 	for i, machine := range machines {
 		machineResponses[i] = &MachineResponse{
-			ID:           machine.ID,
-			OwnerID:      machine.OwnerID,
-			Manufacturer: machine.Manufacturer,
-			Country:      machine.Country,
-			Model:        machine.Model,
-			Year:         machine.Year,
-			Description:  machine.Description,
-			SerialNumber: machine.SerialNumber,
-			Attachments:  machine.Attachments,
-			Archived:     machine.Archived,
-			CreatedAt:    machine.CreatedAt,
-			UpdatedAt:    machine.UpdatedAt,
+			ID:             machine.ID,
+			OwnerID:        machine.OwnerID,
+			Manufacturer:   machine.Manufacturer,
+			Country:        machine.Country,
+			Model:          machine.Model,
+			Year:           machine.Year,
+			Description:    machine.Description,
+			SerialNumber:   machine.SerialNumber,
+			Attachments:    machine.Attachments,
+			Archived:       machine.Archived,
+			ApprovalStatus: machine.ApprovalStatus,
+			CreatedAt:      machine.CreatedAt,
+			UpdatedAt:      machine.UpdatedAt,
 		}
 	}
 
